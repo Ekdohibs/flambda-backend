@@ -62,8 +62,9 @@
    none unboxed, the code of both runs has the same parameters, of which
    it states the same, and the arguments are the same and plain;
    otherwise the parameters of the second are those of the first at
-   those shapes, none changed, and what it states of them holds where
-   what the first states does ([params_frame]), and the second run gives
+   shapes that those fit (the fields of an unboxed parameter at the same
+   paths), none changed, and what it states of them holds where what the
+   first states does ([params_frame]), and the second run gives
    the variables of the fields of an unboxed name for an unboxed
    parameter ([args_frame]), so that the code enters with them bound to
    the fields of what the first gives ([call_code_entered_u]). The calls
@@ -315,10 +316,12 @@ Definition my_closure_ok (ci : code_info) (z : variable) : Prop :=
 
 (* The parameters of the code of the two runs: the same, plain, if none
    is unboxed in the second; otherwise those of the second are those of
-   the first at the shapes of [ci], none changed
+   the first at shapes that the shapes of [ci] fit (the fields of an
+   unboxed parameter at the same paths as those of [ci]), none changed
    (FlambdaReaperUnboxingRefinesCallsSimProofs.params_rel2), at the arity
-   of [ci], whose kinds are those of the first at those shapes, and what
-   the second states of them holds where what the first states does. *)
+   of [ci], whose kinds are those of the first at the shapes of [ci], and
+   what the second states of them holds where what the first states
+   does. *)
 Definition params_frame (ci : code_info) (c c' : code) : Prop :=
   if plain_shapes (ci_params ci) then
     code_params c' = code_params c
@@ -328,9 +331,9 @@ Definition params_frame (ci : code_info) (c c' : code) : Prop :=
   else
     CSP.no_dead (ci_params ci)
     ∧ (∀ p : variable, p ∈ code_params c -> CH p = None)
-    ∧ (∃ pk pk' : list (variable * flambda_kind),
+    ∧ (∃ (sh : list CSP.pshape) (pk pk' : list (variable * flambda_kind)),
          code_params c = map fst pk ∧ code_params c' = map fst pk'
-         ∧ CSP.params_rel2 M [] (ci_params ci) pk pk')
+         ∧ CSP.params_rel2 M [] sh pk pk' ∧ Forall2 CSP.fits (ci_params ci) sh)
     ∧ code_params_arity c' = ci_params_arity ci
     ∧ length (ci_params_arity ci) = ci_nparams ci
     ∧ CSP.shape_kinds (ci_params ci) (unarize (code_params_arity c))
@@ -2350,8 +2353,8 @@ Proof.
     exists hv, hv'. split; [ reflexivity | split; [ | exact Hrel ] ].
     rewrite Hps, Hmc, Hb', Hret, Hexn. reflexivity.
   - destruct Hargs as (Hv & -> & Hsh).
-    destruct Hpf as (Hnd & Hnc & (pk & pk' & Hpk & Hpk' & Hrel2) & Hpa & _
-                     & Hka & Hsks).
+    destruct Hpf as (Hnd & Hnc & (sh & pk & pk' & Hpk & Hpk' & Hrel2 & Hfits)
+                     & Hpa & _ & Hka & Hsks).
     rewrite Hpa.
     destruct (kinds_eqb (map kind_of_value vs) (unarize aa)) eqn:Hk;
       cbn [andb negb]; [ | exact I ].
@@ -2376,9 +2379,10 @@ Proof.
     rewrite Hpk in Hnc |- *.
     destruct (bind_params (map fst pk) vs [(code_my_closure cc, c1)])
       as [hv | ] eqn:Hb; [ | exact I ].
-    destruct (bind_vrel_c (ci_params ci) vs vs' pk pk'
-                [(code_my_closure cc, c1)] [(code_my_closure cc, c2)] hv Hv
-                Hrel2 (my_closure_env ci (code_my_closure cc) c1 c2 Hmcok Hcl)
+    destruct (bind_vrel_c sh vs vs' pk pk'
+                [(code_my_closure cc, c1)] [(code_my_closure cc, c2)] hv
+                (CSP.vrel_fits _ _ _ Hv _ Hfits) Hrel2
+                (my_closure_env ci (code_my_closure cc) c1 c2 Hmcok Hcl)
                 Hnc Hb)
       as (hv' & Hb' & Hrel).
     exists hv, hv'. split; [ reflexivity | split; [ | exact Hrel ] ].

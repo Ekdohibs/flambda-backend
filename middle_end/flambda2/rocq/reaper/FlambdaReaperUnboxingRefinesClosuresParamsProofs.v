@@ -25,16 +25,23 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(* The proof of FlambdaReaperUnboxingRefinesClosuresParamsSpec.v.
+(* The proofs of FlambdaReaperUnboxingRefinesClosuresParamsSpec.v.
 
-   The computed parts are checked by evaluation. The refinement is
-   FlambdaReaperUnboxingRefinesClosuresSimProofs.rr_refines applied to the
-   two rebuilt terms, related by hand ([example_rr]): the unboxed names
-   are those of the rebuild, with the changed names [x41] (the
-   [my_closure] of the code) and [x60] added with no field ([M1]); the
-   code 54 has the [my_closure] of the representation of the set, and its
-   parameter [x40] unboxed ([ci1]); the call gives it the variable of the
-   field of [x11] ([args_frame]). *)
+   The relation of the two rebuilds is built in
+   FlambdaReaperUnboxingRefinesClosuresProofs.v, by induction on a unit of
+   the fragment ([rebuild_repr_params_modes_with_refines_cc]): the code of
+   [up] has the shapes of the decisions of its parameters ([CSf]) and is
+   rebuilt into code that takes the variables of the fields of the
+   parameters that it unboxes ([up_code_rebuilt]); a direct call of such
+   code gives it the variables of the fields of its arguments
+   ([up_call_rebuilt]), at those shapes; every other call enters code with
+   plain parameters ([up_free]). The fragment of
+   FlambdaReaperUnboxingRefinesClosuresOverSpec.v is the fragment with no
+   code of [up] ([repr_over_within_params_unit]). The statements up to
+   observation compose the first with the refinements of the change of
+   calling conventions, the flow of the first rebuilt unit as
+   FlambdaReaperUnboxingRefinesClosuresOverProofs.first_flow_o has it. The
+   example is the statements applied, its premises computed. *)
 
 From Stdlib Require Import ZArith List Bool.
 From OxCamlStdlib Require Import OxCamlLogic.
@@ -45,172 +52,193 @@ From OxCamlFlambda2 Require Import FlambdaKindModel FlambdaModel
   FlambdaReaperCallingConventions FlambdaReaperUnboxing
   FlambdaUnusedStaticsSpec FlambdaReaperUnboxingRefinesSpec
   FlambdaReaperUnboxingRefinesProofs
+  FlambdaReaperUnboxingRefinesCallsSpec FlambdaReaperLocalFields
   FlambdaReaperUnboxingRefinesClosuresSpec
   FlambdaReaperUnboxingRefinesReachSpec
+  FlambdaReaperUnboxingRefinesReach2Spec
+  FlambdaReaperUnboxingRefinesReach3Spec
   FlambdaReaperUnboxingRefinesClosuresOverSpec
   FlambdaReaperUnboxingRefinesClosuresSimProofs
   FlambdaReaperUnboxingRefinesClosuresParamsSpec.
-From OxCamlFlambda2 Require FlambdaReaperUnboxingRefinesCallsSimProofs.
+From OxCamlFlambda2 Require FlambdaReaperUnboxingRefinesCallsSimProofs
+  FlambdaReaperUnboxingRefinesClosuresProofs
+  FlambdaReaperUnboxingRefinesClosuresOverProofs
+  FlambdaReaperCallingConventionsProofs FlambdaReaperFlowProofs
+  FlambdaReaperTypes FlambdaReaperTypesSpec FlambdaReaperTypesProofs.
 Import ListNotations.
 
 Module CSP := FlambdaReaperUnboxingRefinesCallsSimProofs.
+Module RCP := FlambdaReaperUnboxingRefinesClosuresProofs.
+Module ROP := FlambdaReaperUnboxingRefinesClosuresOverProofs.
+Module TP := FlambdaReaperTypesProofs.
+
+(* ======================================================================== *)
+(* The statements                                                           *)
+(* ======================================================================== *)
+
+Theorem repr_params_holds_over : repr_params_holds_over_statement.
+Proof.
+  intros nr is_local F T cannot_change code_deps dominated to_unbox tcr reach
+    rem e.
+  exact (RCP.repr_over_within_params_unit nr is_local F T cannot_change
+           code_deps dominated to_unbox tcr reach rem e).
+Qed.
+
+Theorem rebuild_repr_params_refines_cc :
+  rebuild_repr_params_refines_cc_statement.
+Proof.
+  intros flag is_local u e T T1 cannot_change dominated to_unbox tcr pdc nr up
+    Hslots Hfrag Hclosed Hfrag1 Hclosed1 Hlrs1 Hrepr Hcheck.
+  exact (RCP.rebuild_repr_params_modes_with_refines_cc None flag is_local u e
+           T cannot_change dominated to_unbox tcr pdc nr
+           (flow_reach2
+              (traverse_unit flag u
+                 (first_rebuild flag u e T cannot_change pdc))
+              T1)
+           (rem_reach
+              (traverse_unit flag u
+                 (first_rebuild flag u e T cannot_change pdc))
+              T1)
+           up Hslots Hfrag Hclosed Hrepr Hcheck
+           (ROP.first_flow_o flag is_local u _ T1 Hslots Hfrag1 Hclosed1
+              Hlrs1)).
+Qed.
+
+Theorem rebuild_repr_params_local : rebuild_repr_params_local_statement.
+Proof.
+  intros flag is_local u e T T1 cannot_change dominated to_unbox tcr pdc nr up
+    Hslots Hfrag Hany Hrk Hwf Hone Hclosed Hlrs Hexact Hccc Hwid Hfrag1
+    Hclosed1 Hlrs1 Hrepr Hcheck.
+  exact (refines_observably_refines _ _ _
+           (FlambdaReaperCallingConventionsProofs
+            .rebuild_cc_refines_observably_local
+              flag is_local u e T cannot_change pdc Hslots Hfrag Hany
+              Hrk Hwf Hone Hclosed Hlrs Hexact Hccc Hwid)
+           (rebuild_repr_params_refines_cc flag is_local u e T T1
+              cannot_change dominated to_unbox tcr pdc nr up Hslots Hfrag
+              Hclosed Hfrag1 Hclosed1 Hlrs1 Hrepr Hcheck)).
+Qed.
+
+Theorem rebuild_repr_params_observably :
+  rebuild_repr_params_observably_statement.
+Proof.
+  intros flag is_local u e T T1 cannot_change dominated to_unbox tcr pdc nr up
+    Hslots Hproj Hfrag Hany Hrk Hwf Hone Hclosed Hexact Hccc Hwid Hfrag1
+    Hclosed1 Hlrs1 Hrepr Hcheck.
+  exact (rebuild_repr_params_local flag is_local u e T T1 cannot_change
+           dominated to_unbox tcr pdc nr up Hslots Hfrag Hany Hrk Hwf Hone
+           Hclosed
+           (FlambdaReaperFlowProofs.old_premise_local_reads_used flag
+              is_local u e T Hslots Hproj)
+           Hexact Hccc Hwid Hfrag1 Hclosed1 Hlrs1 Hrepr Hcheck).
+Qed.
+
+Theorem rebuild_repr_params_with_types_refines_cc :
+  rebuild_repr_params_with_types_refines_cc_statement.
+Proof.
+  intros flag is_local u e T T1 cannot_change dominated to_unbox tcr b nr up
+    Hslots Hfrag Hclosed Hfrag1 Hclosed1 Hlrs1 Hrepr Hcheck.
+  exact (RCP.rebuild_repr_params_modes_with_refines_cc
+           (FlambdaReaperTypes.subkinds_of_context
+              (FlambdaReaperTypes.plain_context is_local
+                 (traverse_unit flag u e) T [])
+              (unit_code_deps flag u e) e)
+           flag is_local u e T cannot_change dominated to_unbox tcr b nr
+           (flow_reach2
+              (traverse_unit flag u
+                 (FlambdaReaperTypesSpec.first_rebuild_with_types flag
+                    is_local u e T cannot_change b))
+              T1)
+           (rem_reach
+              (traverse_unit flag u
+                 (FlambdaReaperTypesSpec.first_rebuild_with_types flag
+                    is_local u e T cannot_change b))
+              T1)
+           up Hslots Hfrag Hclosed Hrepr Hcheck
+           (ROP.first_flow_o flag is_local u _ T1 Hslots Hfrag1 Hclosed1
+              Hlrs1)).
+Qed.
+
+Theorem rebuild_repr_params_with_types_local :
+  rebuild_repr_params_with_types_local_statement.
+Proof.
+  intros flag is_local u e T T1 cannot_change dominated to_unbox tcr b nr up
+    Hleast Hslots Hfrag Hany Hrk Hwf Hdist Hone Hclosed Hlrs Hexact Hccc
+    Hwid Hfrag1 Hclosed1 Hlrs1 Hrepr Hcheck.
+  exact (refines_observably_refines _ _ _
+           (TP.rebuild_cc_with_types_refines_observably_local
+              flag is_local u e T [] cannot_change b Hleast Hslots Hfrag Hany
+              Hrk Hwf Hdist Hone Hclosed Hlrs Hexact Hccc Hwid)
+           (rebuild_repr_params_with_types_refines_cc flag is_local u e T T1
+              cannot_change dominated to_unbox tcr b nr up Hslots Hfrag Hclosed
+              Hfrag1 Hclosed1 Hlrs1 Hrepr Hcheck)).
+Qed.
+
+Theorem rebuild_repr_params_with_types_observably :
+  rebuild_repr_params_with_types_observably_statement.
+Proof.
+  intros flag is_local u e T T1 cannot_change dominated to_unbox tcr b nr up
+    Hleast Hslots Hproj Hfrag Hany Hrk Hwf Hdist Hone Hclosed Hexact Hccc
+    Hwid Hfrag1 Hclosed1 Hlrs1 Hrepr Hcheck.
+  exact (rebuild_repr_params_with_types_local flag is_local u e T T1
+           cannot_change dominated to_unbox tcr b nr up Hleast Hslots Hfrag Hany
+           Hrk Hwf Hdist Hone Hclosed
+           (FlambdaReaperFlowProofs.old_premise_local_reads_used flag
+              is_local u e T Hslots Hproj)
+           Hexact Hccc Hwid Hfrag1 Hclosed1 Hlrs1 Hrepr Hcheck).
+Qed.
+
+(* ======================================================================== *)
+(* The example                                                              *)
+(* ======================================================================== *)
 
 Import FlambdaReaperUnboxing.Examples ParamsExample.
-Local Open Scope positive_scope.
 
-(* The representation of the set of [x60]. *)
-Definition r1 : closure_repr :=
-  {| cr_fields :=
-       [(Field_value_slot 80,
-         Unboxed
-           [(Field_block 0 Value, Not_unboxed 81);
-            (Field_block 1 Value, Not_unboxed 82)])];
-     cr_function_slots := [(70, 83)];
-     cr_current := 70 |}.
-
-Definition fields45 : unboxed_fields :=
-  [(Field_block 0 Value, Not_unboxed 61);
-   (Field_block 1 Value, Not_unboxed 62)].
-
-Definition fields40 : unboxed_fields := [(Field_block 0 Value, Not_unboxed 63)].
-
-Definition fields10 : unboxed_fields :=
-  [(Field_block 0 Value, Not_unboxed 65);
-   (Field_block 1 Value, Not_unboxed 66)].
-
-Definition fields11 : unboxed_fields := [(Field_block 0 Value, Not_unboxed 67)].
-
-Definition M1 : list (node * unboxed_fields) :=
-  [(Node_variable 41, []); (Node_variable 60, []);
-   (Node_variable 45, fields45); (Node_variable 40, fields40);
-   (Node_variable 10, fields10); (Node_variable 11, fields11)].
-
-Definition CH1 (x : variable) : option closure_repr :=
-  if (x =? 41) || (x =? 60) then Some r1 else None.
-
-Definition ci1 : code_info :=
-  Code_info (Some r1) 1 false [CSP.Psh_unboxed fields40] arity1.
-
-Definition CS1 (id : code_id) : option code_info :=
-  if id =? 54 then Some ci1 else None.
-
-Definition RCH1 (_ : bool) (_ : variable) (_ : code_id) : Prop := True.
-Definition W1 (_ : variable) : Prop := False.
-Definition REM1 (_ : code_id) : Prop := True.
-
-Lemma M1_distinct : distinct (field_variables M1) = true.
-Proof. vm_compute. reflexivity. Qed.
-
-Lemma CH1_cases (x : variable) (r : closure_repr) :
-  CH1 x = Some r -> (x = 41 ∨ x = 60) ∧ r = r1.
-Proof.
-  unfold CH1. destruct ((x =? 41) || (x =? 60)) eqn:E; [ | discriminate ].
-  intros H. injection H as <-. split; [ | reflexivity ].
-  apply orb_true_iff in E as [E | E]; apply Pos.eqb_eq in E;
-    [ left | right ]; exact E.
-Qed.
-
-Lemma CH1_M (x : variable) (r : closure_repr) :
-  CH1 x = Some r -> fields_of M1 x = Some [].
-Proof.
-  intros H. destruct (CH1_cases x r H) as [[-> | ->] _]; reflexivity.
-Qed.
-
-Lemma CH1_fresh (x : variable) (r : closure_repr) :
-  CH1 x = Some r -> among x (field_variables M1) = false.
-Proof.
-  intros H. destruct (CH1_cases x r H) as [[-> | ->] _]; reflexivity.
-Qed.
-
-Ltac not_heap := let q := fresh "q" in let a := fresh "a" in
-  let H := fresh "H" in intros q a H; discriminate H.
-
-(* The two rebuilt terms related. *)
-Lemma example_rr : rr M1 CH1 CS1 RCH1 W1 REM1 [] first_rebuilt rebuilt.
-Proof.
-  unfold first_rebuilt, rebuilt.
-  apply rr_static.
-  - apply rr_bindings_code with (ci := ci1); [ | | apply rr_bindings_nil ].
-    + (* The frame of the code: its parameter unboxed. *)
-      split; [ reflexivity | ].
-      split.
-      { unfold params_frame. cbn [ci1 ci_params plain_shapes forallb].
-        split; [ intros kind [H | []]; discriminate H | ].
-        split; [ intros p [<- | []]; reflexivity | ].
-        split.
-        { exists [(40, Value)], [(63, Value)].
-          split; [ reflexivity | split; [ reflexivity | ] ].
-          exact (CSP.params_rel2_unboxed M1 [] [] 40 fields40 [] []
-                   eq_refl eq_refl (CSP.params_rel2_nil M1 [])). }
-        split; [ reflexivity | split; [ reflexivity | ] ].
-        split; [ vm_compute; reflexivity | ].
-        apply CSP.sks_follow2_nil. }
-      do 3 (split; [ reflexivity | ]).
-      do 4 (split; [ reflexivity | ]).
-      reflexivity.
-    + (* The body of the code. *)
-      cbn [code_body code_dead ci1 ci_never].
-      eapply (rr_proj_unboxed M1 CH1 CS1 RCH1 W1 REM1 [] 45 _ 80 (Var 41) 41
-                r1 fields45 _ [(61, 81, Value); (62, 82, Value)]);
-        [ reflexivity | reflexivity | reflexivity | reflexivity
-        | left; reflexivity | reflexivity | left; reflexivity
-        | reflexivity | ].
-      eapply (rr_read M1 CH1 CS1 RCH1 W1 REM1 [] 46 Value _
-                (Field_block 0 Value) (Var 45) 45 61 fields45);
-        [ reflexivity | reflexivity | left; reflexivity | reflexivity
-        | left; reflexivity | ].
-      eapply (rr_read M1 CH1 CS1 RCH1 W1 REM1 [] 47 Value _
-                (Field_block 1 Value) (Var 45) 45 62 fields45);
-        [ reflexivity | reflexivity | left; reflexivity | reflexivity
-        | right; left; reflexivity | ].
-      apply rr_let; [ reflexivity | reflexivity | not_heap | ].
-      eapply (rr_read M1 CH1 CS1 RCH1 W1 REM1 [] 50 Value _
-                (Field_block 0 Value) (Var 40) 40 63 fields40);
-        [ reflexivity | reflexivity | left; reflexivity | reflexivity
-        | left; reflexivity | ].
-      apply rr_let; [ reflexivity | reflexivity | not_heap | ].
-      apply rr_apply_cont; [ reflexivity | intros [] ].
-  - (* The body of the unit. *)
-    eapply (rr_alloc M1 CH1 CS1 RCH1 W1 REM1 [] 10 _ fields10
-              [[(65, Value, int 7)]; [(66, Value, int 8)]]);
-      [ reflexivity | reflexivity | reflexivity | | not_heap | ].
-    { constructor; [ | constructor; [ | constructor ] ].
-      - exists Value, (int 7). split; [ reflexivity | ].
-        split; [ exists 0%nat; repeat split | reflexivity ].
-      - exists Value, (int 8). split; [ reflexivity | ].
-        split; [ exists 1%nat; repeat split | reflexivity ]. }
-    eapply (rr_alloc M1 CH1 CS1 RCH1 W1 REM1 [] 11 _ fields11
-              [[(67, Value, int 32)]]);
-      [ reflexivity | reflexivity | reflexivity | | not_heap | ].
-    { constructor; [ | constructor ].
-      exists Value, (int 32). split; [ reflexivity | ].
-      split; [ exists 0%nat; repeat split | reflexivity ]. }
-    eapply (rr_set M1 CH1 CS1 RCH1 W1 REM1 [] 60 r1 [(70, 54)]
-              [(80, Var 10)]);
-      [ reflexivity | reflexivity | | | ].
-    { constructor; [ | constructor ].
-      exists (Var 10). split; [ reflexivity | ].
-      exists 10, fields10, [(81, 65, Value); (82, 66, Value)].
-      split; [ reflexivity | split; [ reflexivity | ] ].
-      split; reflexivity. }
-    { vm_compute. constructor; [ intros [H | []]; discriminate H | ].
-      constructor; [ intros [] | constructor ]. }
-    apply (rr_call M1 CH1 CS1 RCH1 W1 REM1 [] (call [Var 11] arity1) 54 ci1
-             [Var 67] arity1);
-      [ reflexivity | reflexivity | | | reflexivity | reflexivity
-      | intros [] | intros [] ].
-    + exists 60. split; reflexivity.
-    + unfold args_frame. cbn [ci1 ci_params plain_shapes forallb].
-      split; [ | split; [ reflexivity | vm_compute; reflexivity ] ].
-      exact (CSP.args_rel2_unboxed M1 [] [] fields40 fields11 11
-               [(63, 67, Value)] [] [] eq_refl eq_refl
-               (CSP.args_rel2_beyond M1 [] [] eq_refl)).
-Qed.
-
+(* The example is an instance of the statements: the computed premises,
+   the first rebuild and the rebuild rewritten into their computed
+   forms. *)
 Theorem repr_params_example : repr_params_example_statement.
 Proof.
+  assert (Hfirst : first_rebuild Auto interface unit_expr tables [] true
+                   = first_rebuilt)
+    by (vm_compute; reflexivity).
+  assert (Hrebuilt : rebuild_unit_unbox_repr_fixed no_local
+                       (traverse_unit Auto interface unit_expr) tables []
+                       (unit_code_deps Auto interface unit_expr) dominated
+                       to_unbox tcr true unit_expr
+                     = rebuilt)
+    by (vm_compute; reflexivity).
+  assert (Hrepr : repr_flow_params_nr (fun _ => false)
+                    (fun id => Pos.eqb id 54) no_local
+                    (traverse_unit Auto interface unit_expr) tables []
+                    (unit_code_deps Auto interface unit_expr) dominated
+                    to_unbox tcr
+                    (traverse_unit Auto interface
+                       (first_rebuild Auto interface unit_expr tables [] true))
+                    tables1 unit_expr
+                  = true).
+  { rewrite Hfirst. vm_compute. reflexivity. }
+  assert (Hcc : program_refines
+                  (first_rebuild Auto interface unit_expr tables [] true)
+                  (rebuild_unit_unbox_repr_fixed no_local
+                     (traverse_unit Auto interface unit_expr) tables []
+                     (unit_code_deps Auto interface unit_expr) dominated
+                     to_unbox tcr true unit_expr)).
+  { apply (rebuild_repr_params_refines_cc Auto no_local interface unit_expr
+             tables tables1 [] dominated to_unbox tcr true (fun _ => false)
+             (fun id => Pos.eqb id 54));
+      [ exact RCP.no_local_slots | | | | | | exact Hrepr | ];
+      vm_compute; reflexivity. }
+  assert (Hobs : program_refines_observably unit_expr rebuilt).
+  { rewrite <- Hrebuilt.
+    apply (rebuild_repr_params_observably Auto no_local interface unit_expr
+             tables tables1 [] dominated to_unbox tcr true (fun _ => false)
+             (fun id => Pos.eqb id 54));
+      try exact Hrepr; try (vm_compute; reflexivity).
+    - exact RCP.no_local_slots.
+    - left. intros f. reflexivity. }
+  rewrite Hfirst, Hrebuilt in Hcc.
   split; [ intros nr reach rem; vm_compute; reflexivity | ].
-  do 5 (split; [ vm_compute; reflexivity | ]).
-  exact (rr_refines M1 M1_distinct CH1 CH1_M CH1_fresh CS1 RCH1 W1 REM1
-           first_rebuilt rebuilt (fun _ _ _ => I) (fun _ => I) example_rr).
+  do 6 (split; [ vm_compute; reflexivity | ]).
+  split; [ exact Hcc | exact Hobs ].
 Qed.
