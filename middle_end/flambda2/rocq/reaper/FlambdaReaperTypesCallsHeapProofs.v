@@ -170,35 +170,6 @@ Proof.
   - exists en. exact Hexpr.
 Qed.
 
-(* FlambdaReaperTypesProofs.statics_rel_whole, of the static environments
-   related with the primitives of the heap. *)
-Lemma statics_rel_whole_heap (G : graph) (sol : solution)
-    (keep : value_slot -> bool) (L : location -> option node)
-    (statics statics' : static_env) :
-  FlambdaReaperTypesHeapExitProofs.exit_statics_rel_heap G sol keep L statics
-    statics' ->
-  FlambdaClosuresSpec.static_sets_bound statics ->
-  FlambdaClosuresSpec.static_sets_bound statics' ->
-  static_sets_whole sol statics statics'.
-Proof.
-  intros (cds & F & b & ids & ff & cc & cdeps & cmds & ty & _ & _ & Honly
-          & _)
-    Hbound Hbound' s slot syms decls vs Hl Hhu.
-  destruct (Hbound s slot syms decls vs Hl) as [Hslot Hset].
-  split; [ exact Hslot | ].
-  destruct (Honly s _ Hl)
-    as [(tag & fields & Heq)
-       | [(slot0 & syms0 & decls0 & vs0 & Heq & Htarget & Hbinds)
-         | (Ho & _)]];
-    [ discriminate Heq | | destruct Ho ].
-  injection Heq as <- <- <- <-.
-  destruct Htarget as [Hn | (vs' & Hls' & _)]; [ destruct (Hbinds Hhu Hn) | ].
-  exists vs'. intros g s_g Hg.
-  split; [ exact (Hset g s_g (lookup_in _ _ _ Hg)) | ].
-  exact (proj2 (Hbound' s slot syms decls vs' Hls') g s_g
-           (lookup_in _ _ _ Hg)).
-Qed.
-
 (* The states of the run of a unit of [in_heap_fragment] and of its
    rebuild with changes of calling convention, for any table closed under
    the rules, the static blocks of the symbols with a use holding values:
@@ -310,8 +281,7 @@ Proof.
     destruct Hans as (vs' & hp' & rd' & Ht & HE).
     exists vs', hp', rd'. split; [ exact Ht | exact (proj1 HE) ].
   - destruct Hrel as [_ (ctx & en' & ce & rets & _ & _ & _ & _ & Hsr & _)].
-    apply (statics_rel_whole_heap _ _ _ _ _ _
-             ltac:(do 9 eexists; exact Hsr)).
+    apply TP.statics_rel_sets_whole with (1 := Hsr).
     + exact (FlambdaClosuresProofs.well_formed_sets_bound u e n s Hwf Hrun).
     + exact (FlambdaReaperTypesCcSetsProofs.cc_rebuilt_sets_bound _ _ _ _ _ b
                u e m t Hwf Hm).

@@ -31,8 +31,8 @@
    sets whole (FlambdaReaperTypesCallsHeapProofs.cc_states_heap,
    [calls_states_heap], [calls_exit_heap], by
    FlambdaReaperTypesCcSetsProofs.v and
-   FlambdaReaperTypesCallsHeapProofs.statics_rel_whole_heap); the proofs
-   are those of FlambdaReaperTypesCallsHeapProofs.v and
+   FlambdaReaperTypesProofs.statics_rel_sets_whole); the proofs are those
+   of FlambdaReaperTypesCallsHeapProofs.v and
    FlambdaReaperTypesReturnsHeapProofs.v in the fragment [loose]. *)
 
 From Stdlib Require Import ZArith List Bool Lia.

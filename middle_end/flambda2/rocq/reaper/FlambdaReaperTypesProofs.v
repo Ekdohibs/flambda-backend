@@ -5869,36 +5869,59 @@ Lemma Forall2_sat_map (g : unboxed_leaf -> flambda_type)
   Forall2 (type_satisfied statics' valuation') ws (map g leaves).
 Proof. induction 1; constructor; assumption. Qed.
 
-Lemma rewrite_unboxed_result_type_sound_in (code_var type_var : variable)
+(* The leaves of the unboxed fields [fields] of the node [x], as
+   [unboxed_var_leaves] has them of the node of a variable. *)
+Definition node_leaves (x : node) (fields : U.unboxed_fields)
+    : list unboxed_leaf :=
+  match get_usages ctx x, get_single_source ctx x with
+  | Ok usages, Ok allocation_point =>
+    unboxed_leaves ctx cm Value usages allocation_point (U.Unboxed fields)
+  | _, _ =>
+    map (fun pk => (fst pk, snd pk, None))
+      (unboxed_field_paths Value (U.Unboxed fields))
+  end.
+
+(* [rewrite_unboxed_result_type_sound_in] of the unboxed fields of a node
+   [x], the types of the leaves written as [rewrite_unboxed_result_type]
+   writes them of the node of a variable. *)
+Lemma rewrite_unboxed_result_type_sound_at (x : node) (type_var : variable)
     (fields : U.unboxed_fields) (v v_mid : value) (ws : list value) :
-  Keyed.lookup node_eqb (Node_variable code_var) unboxed = Some fields ->
+  Keyed.lookup node_eqb x unboxed = Some fields ->
   lookup type_var valuation = Some v ->
-  rebuilt_value G sol v (Node_variable code_var) v_mid ->
+  rebuilt_value G sol v x v_mid ->
   unboxed_values fields v_mid ws ->
   Forall2 (type_satisfied statics' valuation') ws
-    (rewrite_unboxed_result_type fx ctx tenv cm canon code_var type_var
-       fields).
+    (map
+       (fun p =>
+          rewrite_arbitrary fx ctx tenv canon (rewrite_fuel tenv (snd p))
+            (fst p) (snd p))
+       (map
+          (fun l =>
+             let '(path, k, m) := l in
+             match m with
+             | None => (At_least_one_source_no_usages, unknown k)
+             | Some m =>
+               (m, destructure_path tenv path (result_alias tenv type_var))
+             end)
+          (node_leaves x fields))).
 Proof.
   intros Hlk Hv Hrv Hws.
-  assert (Heq : rewrite_unboxed_result_type fx ctx tenv cm canon code_var
-                  type_var fields
-                = map (leaf_rewritten (result_alias tenv type_var))
-                    (unboxed_var_leaves ctx cm code_var fields)).
-  { unfold rewrite_unboxed_result_type, unboxed_leaf_types. rewrite map_map.
-    apply map_ext. intros [[p k] [m | ]]; reflexivity. }
-  rewrite Heq. apply Forall2_sat_map.
+  rewrite map_map.
+  rewrite map_ext with (g := leaf_rewritten (result_alias tenv type_var));
+    [ | intros [[p k] [m | ]]; reflexivity ].
+  apply Forall2_sat_map.
   unfold unboxed_values in Hws.
   change (UCS.fields_paths fields)
     with (unboxed_field_paths Value (U.Unboxed fields)) in Hws.
   apply (keyed_lookup_in node_eqb node_eqb_decides) in Hlk.
-  unfold unboxed_var_leaves. cbv zeta.
-  pose proof (get_usages_spec ctx (Node_variable code_var)) as Hgus.
-  pose proof (get_single_source_spec ctx (Node_variable code_var)) as Hgss.
+  unfold node_leaves.
+  pose proof (get_usages_spec ctx x) as Hgus.
+  pose proof (get_single_source_spec ctx x) as Hgss.
   cbn [plain_context rc_tables rc_facts] in Hgus, Hgss.
-  destruct (get_usages ctx (Node_variable code_var)) as [ | usages | ];
+  destruct (get_usages ctx x) as [ | usages | ];
     [ exact (forgotten_sound _ _ ws v_mid Hws) | |
       exact (forgotten_sound _ _ ws v_mid Hws) ].
-  destruct (get_single_source ctx (Node_variable code_var)) as [ | ap | ];
+  destruct (get_single_source ctx x) as [ | ap | ];
     [ exact (forgotten_sound _ _ ws v_mid Hws) | |
       exact (forgotten_sound _ _ ws v_mid Hws) ].
   destruct Hgus as (Hhu & Hnau & Hus). destruct Hgss as (Hhs & Hnas & Hone).
@@ -5917,30 +5940,28 @@ Proof.
     inversion Hws as [ | pk w' P' ws' [Hv0 _] _]; subst.
     destruct p0 as [ | f0 p0]; [ contradiction | ].
     exact (path_kind_value v v_mid w0 _ f0 p0 Hrv Hv0). }
-  apply (leaves_sound (U.Unboxed fields) Value usages ap
-           (Node_variable code_var) v v_mid).
+  apply (leaves_sound (U.Unboxed fields) Value usages ap x v v_mid).
   - split; [ | split; [ exact Hhu | split; [ | split ] ] ].
     + intros a (_ & [Has | Hsrc] & _) Hha; [ congruence | ].
       exact (Hone a Hsrc Hha).
     + right. intros u Hu. exact (proj1 (proj1 (Hus u) Hu)).
     + intros u Hu. exact (proj2 (proj1 (Hus u) Hu)).
-    + intros u Hu. exists (Node_variable code_var), fields.
+    + intros u Hu. exists x, fields.
       split; [ exact Hlk | exact (proj1 (proj1 (Hus u) Hu)) ].
-  - destruct (URP.unboxed_fields_of_names_in F T cm dominated to_unbox _
-                (Node_variable code_var) fields Hlk)
+  - destruct (URP.unboxed_fields_of_names_in F T cm dominated to_unbox _ x
+                fields Hlk)
       as (a & next' & Hf).
     exists (UF.unboxing_depth T), a, next'. rewrite Hf.
     rewrite (add_usages_of_unboxed F T cm unboxed true _ Huses).
-    + rewrite (get_fields_ext F T
-                 (U.get_direct_usages T [Node_variable code_var]) usages);
+    + rewrite (get_fields_ext F T (U.get_direct_usages T [x]) usages);
         [ reflexivity | ].
       apply mem_node_iff_eq. intros z.
-      rewrite <- (direct_usages_agree ctx [Node_variable code_var] z).
+      rewrite <- (direct_usages_agree ctx [x] z).
       rewrite get_direct_usages_iff, (Hus z). split.
-      * intros (x & [<- | []] & Hxz & Hhz). split; assumption.
-      * intros [Hxz Hhz]. exists (Node_variable code_var).
+      * intros (y & [<- | []] & Hyz & Hhz). split; assumption.
+      * intros [Hxz Hhz]. exists x.
         split; [ left; reflexivity | split; assumption ].
-    + intros z Hz. exists (Node_variable code_var), fields.
+    + intros z Hz. exists x, fields.
       split; [ exact Hlk | ].
       exact (proj1 (URP.get_direct_usages_in T _ z Hz)).
   - exact Hrv.
@@ -5961,6 +5982,18 @@ Proof.
                   (Name_var type_var) None ty0 v Henv Hf Hv)).
   - exact Hws.
 Qed.
+
+Lemma rewrite_unboxed_result_type_sound_in (code_var type_var : variable)
+    (fields : U.unboxed_fields) (v v_mid : value) (ws : list value) :
+  Keyed.lookup node_eqb (Node_variable code_var) unboxed = Some fields ->
+  lookup type_var valuation = Some v ->
+  rebuilt_value G sol v (Node_variable code_var) v_mid ->
+  unboxed_values fields v_mid ws ->
+  Forall2 (type_satisfied statics' valuation') ws
+    (rewrite_unboxed_result_type fx ctx tenv cm canon code_var type_var
+       fields).
+Proof. exact (rewrite_unboxed_result_type_sound_at (Node_variable code_var)
+                type_var fields v v_mid ws). Qed.
 
 End Unboxed_sound.
 
@@ -6792,20 +6825,25 @@ Proof.
               (FlambdaClosuresProofs.sets_inv_initial _ Hsets) Hm)))).
 Qed.
 
-(* The static environments that the simulation relates where the unit
-   exits keep the static sets whole, if each run binds the symbols of
-   its sets together: a symbol of a set that has a use is bound in the
-   second run, to a closure of the same set. *)
-Lemma statics_rel_whole (G : graph) (sol : solution)
-    (keep : value_slot -> bool) (statics statics' : static_env) :
-  RP.exit_statics_rel G sol keep statics statics' ->
+(* The static environments that [statics_rel] relates keep the static
+   sets whole, if each run binds the symbols of its sets together: a
+   symbol of a set that has a use is bound in the second run, to a
+   closure of the same set. Whatever the allocations of the locations,
+   with or without the primitives of the heap. *)
+Lemma statics_rel_sets_whole (G : graph) (sol : solution)
+    (cds : finite_map code_dep) (keep : value_slot -> bool)
+    (heap_prims : Prop) (F : facts) (b : bool) (ids : list code_id)
+    (first_fresh : positive) (cc : node -> bool)
+    (code_deps : finite_map code_dep)
+    (code_metadatas : finite_map code_metadata) (types : subkinds_rewriting)
+    (located : location -> option node) (statics statics' : static_env) :
+  RP.statics_rel G sol cds keep heap_prims F b ids first_fresh false True cc
+    code_deps code_metadatas types located statics statics' ->
   FlambdaClosuresSpec.static_sets_bound statics ->
   FlambdaClosuresSpec.static_sets_bound statics' ->
   static_sets_whole sol statics statics'.
 Proof.
-  intros (cds & F & b & ids & ff & cc & cdeps & cmds & ty & located & _ & _
-          & Honly & _)
-    Hbound Hbound' s slot syms decls vs Hl Hhu.
+  intros (_ & _ & Honly & _) Hbound Hbound' s slot syms decls vs Hl Hhu.
   destruct (Hbound s slot syms decls vs Hl) as [Hslot Hset].
   split; [ exact Hslot | ].
   destruct (Honly s _ Hl)
@@ -6819,6 +6857,20 @@ Proof.
   split; [ exact (Hset g s_g (lookup_in _ _ _ Hg)) | ].
   exact (proj2 (Hbound' s slot syms decls vs' Hls') g s_g
            (lookup_in _ _ _ Hg)).
+Qed.
+
+(* The static environments that the simulation relates where the unit
+   exits keep the static sets whole ([statics_rel_sets_whole]). *)
+Lemma statics_rel_whole (G : graph) (sol : solution)
+    (keep : value_slot -> bool) (statics statics' : static_env) :
+  RP.exit_statics_rel G sol keep statics statics' ->
+  FlambdaClosuresSpec.static_sets_bound statics ->
+  FlambdaClosuresSpec.static_sets_bound statics' ->
+  static_sets_whole sol statics statics'.
+Proof.
+  intros (cds & F & b & ids & ff & cc & cdeps & cmds & ty & located & Hsr).
+  exact (statics_rel_sets_whole G sol cds keep False F b ids ff cc cdeps cmds
+           ty located statics statics' Hsr).
 Qed.
 
 (* [rebuild_exit_relation_whole] of a unit whose closures are made where

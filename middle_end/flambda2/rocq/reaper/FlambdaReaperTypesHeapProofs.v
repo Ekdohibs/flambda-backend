@@ -1447,7 +1447,7 @@ Proof.
   intros s allocated Hl _. exact (Hvals s allocated Hl).
 Qed.
 
-(* The static sets kept whole, as [statics_rel_whole] has them. *)
+(* The static sets kept whole ([statics_rel_sets_whole]). *)
 Lemma statics_rel_whole_heap (G : graph) (sol : solution)
     (keep : value_slot -> bool) (L : location -> option node)
     (statics statics' : static_env) :
@@ -1456,22 +1456,9 @@ Lemma statics_rel_whole_heap (G : graph) (sol : solution)
   FlambdaClosuresSpec.static_sets_bound statics' ->
   static_sets_whole sol statics statics'.
 Proof.
-  intros (cds & F & b & ids & ff & cc & cdeps & cmds & ty & _ & _ & Honly
-          & _)
-    Hbound Hbound' s slot syms decls vs Hl Hhu.
-  destruct (Hbound s slot syms decls vs Hl) as [Hslot Hset].
-  split; [ exact Hslot | ].
-  destruct (Honly s _ Hl)
-    as [(tag & fields & Heq)
-       | [(slot0 & syms0 & decls0 & vs0 & Heq & Htarget & Hbinds)
-         | (Ho & _)]];
-    [ discriminate Heq | | destruct Ho ].
-  injection Heq as <- <- <- <-.
-  destruct Htarget as [Hn | (vs' & Hls' & _)]; [ destruct (Hbinds Hhu Hn) | ].
-  exists vs'. intros g s_g Hg.
-  split; [ exact (Hset g s_g (lookup_in _ _ _ Hg)) | ].
-  exact (proj2 (Hbound' s slot syms decls vs' Hls') g s_g
-           (lookup_in _ _ _ Hg)).
+  intros (cds & F & b & ids & ff & cc & cdeps & cmds & ty & Hsr).
+  exact (statics_rel_sets_whole G sol cds keep True F b ids ff cc cdeps cmds
+           ty L statics statics' Hsr).
 Qed.
 
 (* [CE.closures_exact_of_bound_once], of the units with the heap. *)
