@@ -121,7 +121,12 @@
    [auto_args_example_statement]: the unit of [auto_dead_call_statement]
    with a dead call that gives no argument meets every premise of
    [plain_analysis_within_rebuilt_statement] with the flag [Auto], and
-   fails [analysis_within] for every renaming. *)
+   fails [analysis_within] for every renaming.
+
+   FlambdaReaperUnboxingRefinesWithin7Spec.v derives [callees_used] for the
+   class, asks the arguments kept only at the calls that the first rebuild
+   keeps, and gives a form of the check whose tables with poison alias to
+   the constants only the nodes that the first rebuilt unit names. *)
 
 From Stdlib Require Import ZArith List Bool.
 From OxCamlStdlib Require Import OxCamlLogic.
