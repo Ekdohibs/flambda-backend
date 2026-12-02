@@ -108,7 +108,10 @@
    the aliases on any source of its callee, which has no use: the unit's
    tables with poison do not have them, and [unit_poison_ok] fails though
    the first rebuild deletes the code (so that
-   [plain_unit_poison_statement] asks that the flag not be [Auto]).
+   [plain_unit_poison_statement] asks that the flag not be [Auto]). Both
+   units pass the finer check of
+   FlambdaReaperUnboxingRefinesWithin6Spec.v, which asks the conditions of
+   [unit_poison_ok] of the facts of the first rebuilt unit alone.
 
    Not covered: arguments given poison, which need the parameters of the
    witnesses that the rebuild reads off the sources of the callee to be
