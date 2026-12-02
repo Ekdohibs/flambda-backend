@@ -83,20 +83,19 @@
    FlambdaReaperRebuild.v
    (FlambdaReaperCallingConventionsSpec.rebuild_unit_cc_unchanged_statement).
 
-   The statement this file is for, left open: for every unit of the
-   class whose tables are closed, with every code of the unit in
-   [cannot_change], a renaming [r] with [renaming_ok r e] takes the facts
-   of the first rebuilt unit within the unit's up to poison:
-   [facts_within_poison (traverse_unit flag u e) T (rename_facts r
-   (traverse_unit flag u (first_rebuild ...)))]. The renaming is that of
-   the two runs of the traversal: each node that the traversal of the
-   first rebuilt unit makes goes to the node that the traversal of the
-   unit makes at the same place, the traversal of the unit making more
-   nodes where the rebuild drops a term. The steps of the two runs, for
-   every construct of the class but the [Let_static] of the code, are
-   related in FlambdaReaperUnboxingRefinesWithin4SimProofs.v; what is
-   missing is the induction over the terms that composes them, the code
-   deps of [prepare_code] and the delayed deps of [resolve_delayed_deps].
+   The statement this file is for, for every unit of the class whose
+   tables are closed, with every code of the unit in [cannot_change]: a
+   renaming [r] with [renaming_ok r e] takes the facts of the first
+   rebuilt unit within the unit's up to poison: [facts_within_poison
+   (traverse_unit flag u e) T (rename_facts r (traverse_unit flag u
+   (first_rebuild ...)))]. The renaming is that of the two runs of the
+   traversal: each node that the traversal of the first rebuilt unit
+   makes goes to the node that the traversal of the unit makes at the
+   same place, the traversal of the unit making more nodes where the
+   rebuild drops a term. The steps of the two runs, for every construct
+   of the class but the [Let_static] of the code, are related in
+   FlambdaReaperUnboxingRefinesWithin4SimProofs.v; the statement is
+   [plain_within_statement] of FlambdaReaperUnboxingRefinesWithin5Spec.v.
 
    [box_poison_statement]: a unit that boxes a float and reads [Is_int]
    of the box is of the class but for the boxed number (its premises

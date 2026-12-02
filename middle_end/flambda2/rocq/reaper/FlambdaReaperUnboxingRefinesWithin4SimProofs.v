@@ -32,20 +32,24 @@
    - [sim r a1 a]: the accumulator [a1] of the run of the first rebuilt
      unit is related to [a], that of the unit, by the renaming [r]: each
      fact of [a1], renamed, is a fact of [a] or one with poison in place
-     of a node of [a] ([fact_ok], [pois]); its apply deps and closure deps,
-     renamed, are those of [a] (the closure deps in order, as a sublist:
-     [subrel]); its symbols are those of [a]; and every made node of [a1]
-     is below its counter ([below]), so that a renaming extended at the
-     counter ([ext]) renames them as before.
+     of a node of [a] ([fact_ok], [pois]; a field given poison is a real
+     field of a node with a source, an argument is given poison only where
+     [AP] holds, which FlambdaReaperUnboxingRefinesWithin5SimProofs.v
+     makes [False] where the rebuild keeps the arguments); its apply deps
+     and closure deps, renamed, are those of [a] (the closure deps in
+     order, as a sublist: [subrel]); its symbols are those of [a]; and
+     every made node of [a1] is below its counter ([below]), so that a
+     renaming extended at the counter ([ext]) renames them as before.
    - Steps: both runs make a node ([sim_fresh]: the renaming takes the
      one to the other), or add facts ([sim_add]); the run of the unit
      alone does anything ([grows], [sim_grow]). [stepped r a1 r' a1' a']:
      [sim r' a1' a'], [r'] renames as [r] what is below the counter of
      [a1].
-   - The environments ([env_rel]): the parameters of each continuation in
-     the two runs are those of the handler, the first rebuilt unit
-     keeping those of the mask of the rebuild, or nodes that the renaming
-     takes to those of the unit ([ps_rel], [conts_rel]).
+   - The environments ([env_rel]): the parameters of each continuation
+     free in the term of the first rebuilt unit are, in the two runs,
+     those of the handler, the first rebuilt unit keeping those of the
+     mask of the rebuild, or nodes that the renaming takes to those of
+     the unit ([ps_rel], [conts_rel]).
    - The constructs, the first rebuilt one against that of the unit:
      [step_find_cont], [step_cond_any_usage], [step_cond_alias], the call
      widgets ([step_known_widget], [step_unknown_deps],
@@ -59,8 +63,9 @@
      one function), the poison of each as [pois].
    - [grows_traverse]: the run of the unit through a term of the class
      alone keeps the relation, for the terms that the rebuild drops.
-   Not here: the induction over the terms that composes these steps, the
-   code deps ([prepare_code]) and the delayed deps. *)
+   The induction over the terms that composes these steps, the code deps
+   ([prepare_code]) and the delayed deps are in
+   FlambdaReaperUnboxingRefinesWithin5SimProofs.v. *)
 
 From Stdlib Require Import ZArith List Bool PeanoNat Lia.
 From OxCamlStdlib Require Import OxCamlLogic OxCamlList.
@@ -290,10 +295,14 @@ Qed.
 Section Pois.
 
 Variable sol : solution.
+(* Whether an argument may be given poison. *)
+Variable AP : Prop.
 
 (* [g] is the fact [f] with poison in place of a node: where the rebuild
    gives poison, the node of [f] has no use (a [Simple] rewritten), or the
-   field has none (the field of a block), or the argument is deleted. *)
+   field has none (the field of a block), or the argument is deleted. A
+   field given poison is a real field of a node that has a source (the
+   variable of a [Let] that the rebuild keeps). *)
 Inductive pois : fact -> fact -> Prop :=
   | pois_alias : ∀ a s,
       s_has_usage sol s = false ->
@@ -303,9 +312,10 @@ Inductive pois : fact -> fact -> Prop :=
       pois (Fact_use a Node_all_constants) (Fact_use a s)
   | pois_constructor : ∀ b fl s,
       s_has_usage sol s = false ∨ s_field_used sol b fl = false ->
+      s_has_source sol b = true -> is_real_field fl = true ->
       pois (Fact_constructor b fl Node_all_constants) (Fact_constructor b fl s)
   | pois_argument : ∀ s i w,
-      pois (Fact_argument Node_all_constants i w) (Fact_argument s i w)
+      AP -> pois (Fact_argument Node_all_constants i w) (Fact_argument s i w)
   | pois_any_usage : ∀ s,
       s_has_usage sol s = false ->
       pois (Fact_any_usage Node_all_constants) (Fact_any_usage s).
@@ -454,6 +464,7 @@ Qed.
 Section Sim.
 
 Variable sol : solution.
+Variable AP : Prop.
 (* The code deps of the two runs once the code is prepared. *)
 Variables cds1 cds : finite_map code_dep.
 
@@ -472,7 +483,7 @@ Definition cld_rel (r : list (node * node)) (k : positive)
 
 Record sim (r : list (node * node)) (a1 a : acc) : Prop := {
   sim_facts : ∀ g, g ∈ acc_facts a1 ->
-    fact_ok sol (rename_fact r g) (acc_facts a);
+    fact_ok sol AP (rename_fact r g) (acc_facts a);
   sim_low : ∀ g, g ∈ acc_facts a1 -> all_below (acc_next a1) (fact_nodes g);
   sim_ads : ∀ d, d ∈ acc_apply_deps a1 ->
     all_below (acc_next a1) (ad_nodes d) ∧ code_ok (ad_apply_code_id d)
@@ -514,7 +525,7 @@ Lemma sim_grow (r : list (node * node)) (a1 a a' : acc) :
   sim r a1 a -> grows a a' -> sim r a1 a'.
 Proof.
   intros Hs (H1 & H2 & (l & H3) & H4 & H5 & _). constructor.
-  - intros g Hg. exact (fact_ok_mono _ _ _ _ H1 (sim_facts _ _ _ Hs g Hg)).
+  - intros g Hg. exact (fact_ok_mono _ _ _ _ _ H1 (sim_facts _ _ _ Hs g Hg)).
   - exact (sim_low _ _ _ Hs).
   - intros d Hd. destruct (sim_ads _ _ _ Hs d Hd) as (? & ? & ?).
     repeat split; auto.
@@ -573,14 +584,14 @@ Qed.
 Lemma sim_add (r : list (node * node)) (a1 a : acc) (L1 L : list fact) :
   sim r a1 a ->
   (∀ g, g ∈ L1 ->
-     fact_ok sol (rename_fact r g) (L ++ acc_facts a)
+     fact_ok sol AP (rename_fact r g) (L ++ acc_facts a)
      ∧ all_below (acc_next a1) (fact_nodes g)) ->
   sim r (add_facts L1 a1) (add_facts L a).
 Proof.
   intros Hs HL. constructor; cbn.
   - intros g Hg. apply in_app_or in Hg as [Hg | Hg]; [ exact (proj1 (HL g Hg)) |
     ].
-    refine (fact_ok_mono _ _ _ _ _ (sim_facts _ _ _ Hs g Hg)).
+    refine (fact_ok_mono _ _ _ _ _ _ (sim_facts _ _ _ Hs g Hg)).
     intros x Hx. apply in_or_app. right. exact Hx.
   - intros g Hg. apply in_app_or in Hg as [Hg | Hg];
       [ exact (proj2 (HL g Hg)) | exact (sim_low _ _ _ Hs g Hg) ].
@@ -704,10 +715,14 @@ Definition conts_rel (r : list (node * node)) (k : positive)
   | _, _ => False
   end.
 
-Record env_rel (masks : finite_map (list bool)) (r : list (node * node))
-    (k : positive) (env1 env : traverse_env) : Prop := {
-  er_conts : ∀ c, conts_rel r k (lookup c masks) (lookup c (tconts env1))
-                    (lookup c (tconts env));
+(* The two environments, related at the continuations of [K]: those free
+   in the term of the first rebuilt unit that is traversed. *)
+Record env_rel (K : list continuation) (masks : finite_map (list bool))
+    (r : list (node * node)) (k : positive) (env1 env : traverse_env)
+    : Prop := {
+  er_conts : ∀ c, c ∈ K ->
+    conts_rel r k (lookup c masks) (lookup c (tconts env1))
+      (lookup c (tconts env));
   er_code : env_current_code_id env1 = env_current_code_id env;
   er_pres : env_should_preserve_direct_calls env1
             = env_should_preserve_direct_calls env;
@@ -725,13 +740,13 @@ Proof.
   rewrite (map_renamed_ext r r' k ps1 He Hb). exact Hm.
 Qed.
 
-Lemma env_rel_ext (masks : finite_map (list bool)) (r r' : list (node * node))
-    (k k' : positive) (env1 env : traverse_env) :
-  ext r r' k -> (k <= k')%positive -> env_rel masks r k env1 env ->
-  env_rel masks r' k' env1 env.
+Lemma env_rel_ext (K : list continuation) (masks : finite_map (list bool))
+    (r r' : list (node * node)) (k k' : positive) (env1 env : traverse_env) :
+  ext r r' k -> (k <= k')%positive -> env_rel K masks r k env1 env ->
+  env_rel K masks r' k' env1 env.
 Proof.
   intros He Hk H. constructor; try apply H.
-  intros c. pose proof (er_conts _ _ _ _ _ H c) as Hc.
+  intros c HcK. pose proof (er_conts _ _ _ _ _ _ H c HcK) as Hc.
   destruct (lookup c (tconts env1)), (lookup c (tconts env)); auto.
   exact (ps_rel_ext r r' k k' _ _ _ He Hk Hc).
 Qed.
@@ -746,9 +761,10 @@ Definition simple_le (sol : solution) (s1 s : simple) : Prop :=
   s1 = s
   ∨ ((∃ c, s1 = Const c) ∧ s_has_usage sol (node_of_simple s) = false).
 
-(* An argument of a call of the first rebuilt unit: the argument, or a
-   constant. *)
-Definition arg_le (s1 s : simple) : Prop := s1 = s ∨ ∃ c, s1 = Const c.
+(* An argument of a call of the first rebuilt unit: the argument, or,
+   where arguments may be given poison ([A]), a constant. *)
+Definition arg_le (A : Prop) (s1 s : simple) : Prop :=
+  s1 = s ∨ (A ∧ ∃ c, s1 = Const c).
 
 Lemma rewrite_simple_le (sol : solution) (en : rebuild_env) (s : simple) :
   simple_le sol (rewrite_simple sol en s) s.
@@ -762,9 +778,11 @@ Proof.
       [ left; reflexivity | right; split; eauto ].
 Qed.
 
-Lemma simple_le_arg (sol : solution) (s1 s : simple) :
-  simple_le sol s1 s -> arg_le s1 s.
-Proof. intros [H | (H & _)]; [ left | right ]; assumption. Qed.
+Lemma simple_le_arg (sol : solution) (A : Prop) (s1 s : simple) :
+  A -> simple_le sol s1 s -> arg_le A s1 s.
+Proof.
+  intros HA [H | (H & _)]; [ left | right; split ]; assumption.
+Qed.
 
 Lemma simple_le_symbols (sol : solution) (s1 s : simple) :
   simple_le sol s1 s -> incl (simple_symbols [s1]) (simple_symbols [s]).
@@ -773,9 +791,9 @@ Proof.
   intros x [].
 Qed.
 
-Lemma arg_le_symbols (s1 s : simple) :
-  arg_le s1 s -> incl (simple_symbols [s1]) (simple_symbols [s]).
-Proof. intros [-> | (c & ->)]; [ apply incl_refl | intros x [] ]. Qed.
+Lemma arg_le_symbols (A : Prop) (s1 s : simple) :
+  arg_le A s1 s -> incl (simple_symbols [s1]) (simple_symbols [s]).
+Proof. intros [-> | (_ & c & ->)]; [ apply incl_refl | intros x [] ]. Qed.
 
 Lemma symbols_forall2 (R : simple -> simple -> Prop) (l1 l : list simple) :
   (∀ s1 s, R s1 s -> incl (simple_symbols [s1]) (simple_symbols [s])) ->
@@ -1049,10 +1067,11 @@ Qed.
 Section Steps.
 
 Variable sol : solution.
+Variable AP : Prop.
 Variables cds1 cds : finite_map code_dep.
 
-Local Abbreviation sim := (sim sol cds1 cds).
-Local Abbreviation stepped := (stepped sol cds1 cds).
+Local Abbreviation sim := (sim sol AP cds1 cds).
+Local Abbreviation stepped := (stepped sol AP cds1 cds).
 
 Lemma step_fresh (r : list (node * node)) (a1 a a1' a' : acc)
     (x1 x : node) :
@@ -1060,7 +1079,7 @@ Lemma step_fresh (r : list (node * node)) (a1 a a1' a' : acc)
   ∃ r', stepped r a1 r' a1' a' ∧ renamed r' x1 = x
         ∧ below (acc_next a1') x1.
 Proof.
-  intros Hs E1 E. pose proof (stepped_fresh _ _ _ _ _ _ Hs) as H.
+  intros Hs E1 E. pose proof (stepped_fresh _ _ _ _ _ _ _ Hs) as H.
   unfold fresh in E1, E. injection E1 as <- <-. injection E as <- <-.
   eexists. split; [ exact H | split ].
   - apply renamed_cons_same.
@@ -1093,11 +1112,11 @@ Proof.
 Qed.
 
 Lemma fact_ok_here (g : fact) (L L' : list fact) :
-  g ∈ L -> fact_ok sol g (L ++ L').
+  g ∈ L -> fact_ok sol AP g (L ++ L').
 Proof. intros H. left. apply in_or_app. left. exact H. Qed.
 
 Lemma fact_ok_pois_here (g f : fact) (L L' : list fact) :
-  f ∈ L -> pois sol g f -> fact_ok sol g (L ++ L').
+  f ∈ L -> pois sol AP g f -> fact_ok sol AP g (L ++ L').
 Proof.
   intros H Hp. right. exists f. split; [ apply in_or_app; left; exact H | ].
   exact Hp.
@@ -1140,9 +1159,9 @@ Lemma step_cond_any_usage (r : list (node * node)) (a1 a : acc)
   sim r (cond_any_usage env1 s1 a1) (cond_any_usage env s a).
 Proof.
   intros Hs Hc Hle. unfold cond_any_usage. rewrite Hc.
-  pose proof (sim_note _ _ _ r a1 a s1 s Hs (simple_le_symbols _ _ _ Hle)) as
+  pose proof (sim_note _ _ _ _ r a1 a s1 s Hs (simple_le_symbols _ _ _ Hle)) as
     Hn.
-  pose proof (sim_keys _ _ _ _ _ _ Hs) as Hk.
+  pose proof (sim_keys _ _ _ _ _ _ _ Hs) as Hk.
   destruct (env_current_code_id env) as [id | ]; apply sim_add; auto;
     intros g [<- | []]; (split; [ | intros x [<- | [<- | []]] || intros x
       [<- | []]; destruct s1; cbn; auto ]);
@@ -1162,7 +1181,7 @@ Lemma step_cond_alias (r : list (node * node)) (a1 a : acc)
   sim r (cond_alias env1 from1 to1 a1) (cond_alias env from to a).
 Proof.
   intros Hs Hc Hf Ht Hbf Hbt. unfold cond_alias. rewrite Hc.
-  pose proof (sim_keys _ _ _ _ _ _ Hs) as Hk.
+  pose proof (sim_keys _ _ _ _ _ _ _ Hs) as Hk.
   destruct (env_current_code_id env) as [id | ]; apply sim_add; auto;
     intros g [<- | []]; cbn [rename_fact map_fact];
     rewrite ?renamed_code_id', Hf, Ht by exact Hk;
@@ -1172,22 +1191,22 @@ Qed.
 
 Lemma argument_fact_ok (r : list (node * node)) (s1 s : simple) (i : nat)
     (w1 w : node) (L L' : list fact) :
-  keys_made r -> arg_le s1 s -> renamed r w1 = w ->
+  keys_made r -> arg_le AP s1 s -> renamed r w1 = w ->
   Fact_argument (node_of_simple s) i w ∈ L ->
-  fact_ok sol (rename_fact r (Fact_argument (node_of_simple s1) i w1))
+  fact_ok sol AP (rename_fact r (Fact_argument (node_of_simple s1) i w1))
     (L ++ L').
 Proof.
   intros Hk Hle Hw Hin. cbn [rename_fact map_fact].
   rewrite renamed_simple by exact Hk. rewrite Hw.
-  destruct Hle as [-> | (c & ->)]; [ apply fact_ok_here; exact Hin | ].
-  eapply fact_ok_pois_here; [ exact Hin | constructor ].
+  destruct Hle as [-> | (HA & c & ->)]; [ apply fact_ok_here; exact Hin | ].
+  eapply fact_ok_pois_here; [ exact Hin | constructor; exact HA ].
 Qed.
 
 Lemma step_known_widget (r : list (node * node)) (a1 a a1' a' : acc)
     (env1 env : traverse_env) (ap1 ap : apply_expr) (ret1 ret : list node)
     (exn1 exn w1 w : node) :
   sim r a1 a -> env_current_code_id env1 = env_current_code_id env ->
-  Forall2 arg_le (ap_args ap1) (ap_args ap) ->
+  Forall2 (arg_le AP) (ap_args ap1) (ap_args ap) ->
   map (renamed r) ret1 = ret -> all_below (acc_next a1) ret1 ->
   renamed r exn1 = exn -> below (acc_next a1) exn1 ->
   make_known_arity_apply_widget env1 ap1 ret1 exn1 a1 = (w1, a1') ->
@@ -1206,11 +1225,11 @@ Proof.
     as (r2 & S2 & Hw2 & Hb2).
   destruct (step_fresh r2 c1 c d1 d an1 an (proj1 S2) H1 H0)
     as (r3 & S3 & Hw3 & Hb3).
-  pose proof (stepped_trans _ _ _ _ _ _ _ _ _ _ _ S1 S2) as S12.
-  pose proof (stepped_trans _ _ _ _ _ _ _ _ _ _ _ S12 S3) as S.
+  pose proof (stepped_trans _ _ _ _ _ _ _ _ _ _ _ _ S1 S2) as S12.
+  pose proof (stepped_trans _ _ _ _ _ _ _ _ _ _ _ _ S12 S3) as S.
   destruct S as (Hs3 & He & Hk).
   destruct S2 as (_ & He2 & Hk2). destruct S3 as (_ & He3 & Hk3).
-  pose proof (sim_keys _ _ _ _ _ _ Hs3) as Hkeys.
+  pose proof (sim_keys _ _ _ _ _ _ _ Hs3) as Hkeys.
   (* The nodes, renamed by [r3]. *)
   assert (Rw : renamed r3 wit1 = wit).
   { rewrite (He3 _ (below_mono _ _ _ Hk2 Hb1)), (He2 _ Hb1). exact Hw1. }
@@ -1226,7 +1245,8 @@ Proof.
     + apply step_cond_alias; [ | exact Hc | exact Hw3 | exact Rw | | ].
       * apply sim_add.
         -- apply sim_notes; [ exact Hs3 | ].
-           apply (symbols_forall2 arg_le); [ apply arg_le_symbols | exact Hargs
+           apply (symbols_forall2 (arg_le AP));
+             [ apply (arg_le_symbols AP) | exact Hargs
              ].
         -- intros g Hg.
            destruct (note_simples_fields (ap_args ap1) d1) as (Hn & _).
@@ -1274,7 +1294,7 @@ Qed.
 
 Definition gw_rel (r : list (node * node)) (k : positive)
     (p1 p : list simple * node) : Prop :=
-  Forall2 arg_le (fst p1) (fst p) ∧ renamed r (snd p1) = snd p
+  Forall2 (arg_le AP) (fst p1) (fst p) ∧ renamed r (snd p1) = snd p
   ∧ below k (snd p1).
 
 Lemma gw_rel_ext (r r' : list (node * node)) (k k' : positive)
@@ -1288,7 +1308,7 @@ Qed.
 
 Lemma forall2_combine_gw (r : list (node * node)) (k : positive)
     (g1 g : list (list simple)) (ws1 ws : list node) :
-  Forall2 (Forall2 arg_le) g1 g -> map (renamed r) ws1 = ws ->
+  Forall2 (Forall2 (arg_le AP)) g1 g -> map (renamed r) ws1 = ws ->
   all_below k ws1 ->
   Forall2 (gw_rel r k) (combine g1 ws1) (combine g ws).
 Proof.
@@ -1318,7 +1338,7 @@ Proof.
     [ exists r; apply stepped_refl; exact Hs | ].
   destruct Hfw as (Hf & Hw & Hbw). cbn [fst snd] in Hf, Hw, Hbw.
   cbn [unknown_arity_apply_deps].
-  pose proof (sim_keys _ _ _ _ _ _ Hs) as Hk.
+  pose proof (sim_keys _ _ _ _ _ _ _ Hs) as Hk.
   assert (Hs1 : sim r
      (add_facts
         (map (fun '(i, s) => Fact_argument (node_of_simple s) i w1)
@@ -1362,7 +1382,7 @@ Proof.
     destruct (step_fresh _ _ _ _ _ _ _ Hs1 F1 F0) as (r1 & S1 & Hv & Hbv).
     destruct S1 as (Hs2 & He1 & Hk1). cbn [acc_next add_facts] in Hk1.
     assert (Hk' : (acc_next a1 <= acc_next b1)%positive) by exact Hk1.
-    pose proof (sim_keys _ _ _ _ _ _ Hs2) as Hk2.
+    pose proof (sim_keys _ _ _ _ _ _ _ Hs2) as Hk2.
     assert (Hs3 : sim r1
       (add_facts
          [Fact_accessor v1 (Field_return_of_call (Normal 0)) w1;
@@ -1436,7 +1456,7 @@ Lemma step_unknown_widget (r : list (node * node)) (a1 a a1' a' : acc)
     (exn1 exn w1 w : node) :
   sim r a1 a -> env_current_code_id env1 = env_current_code_id env ->
   ap_args_arity ap1 = ap_args_arity ap ->
-  Forall2 arg_le (ap_args ap1) (ap_args ap) ->
+  Forall2 (arg_le AP) (ap_args ap1) (ap_args ap) ->
   map (renamed r) ret1 = ret -> all_below (acc_next a1) ret1 ->
   renamed r exn1 = exn -> below (acc_next a1) exn1 ->
   make_unknown_arity_apply_widget env1 ap1 ret1 exn1 a1 = (w1, a1') ->
@@ -1446,7 +1466,7 @@ Lemma step_unknown_widget (r : list (node * node)) (a1 a a1' a' : acc)
 Proof.
   intros Hs Hc Har Hargs Hret Hbret Hexn Hbexn E1 E.
   unfold make_unknown_arity_apply_widget in E1, E. rewrite Har in E1.
-  pose proof (forall2_groups arg_le (ap_args_arity ap) _ _ Hargs) as Hg.
+  pose proof (forall2_groups (arg_le AP) (ap_args_arity ap) _ _ Hargs) as Hg.
   set (g1 := at_least_one_group
                (group_by_parameter (ap_args_arity ap) (ap_args ap1))) in *.
   set (g := at_least_one_group
@@ -1468,8 +1488,8 @@ Proof.
   destruct (step_fresh_list _ _ _ _ _ _ _ _ Hs1' G1 G0)
     as (r2 & (Hs2 & He2 & Hk2) & Hws & Hbws).
   cbn [acc_next add_fact add_facts] in Hk2.
-  pose proof (sim_notes _ _ _ r2 c1 c (ap_args ap1) (ap_args ap) Hs2
-    (symbols_forall2 arg_le _ _ arg_le_symbols Hargs)) as Hs3.
+  pose proof (sim_notes _ _ _ _ r2 c1 c (ap_args ap1) (ap_args ap) Hs2
+    (symbols_forall2 (arg_le AP) _ _ (arg_le_symbols AP) Hargs)) as Hs3.
   destruct (note_simples_fields (ap_args ap1) c1) as (Hn1 & _).
   assert (Hk12 : (acc_next a1 <= acc_next c1)%positive) by (cbn in Hk1; lia).
   destruct (step_unknown_deps ret1 ret exn1 exn cal1 cal (combine g1 ws1)
@@ -1541,7 +1561,7 @@ Proof.
     assert (Bw : below (acc_next c1') w1) by exact (below_mono _ _ _ Kc Hwb).
     assert (Bx : below (acc_next c1') x1) by exact (below_mono _ _ _ Hk2 Hbx).
     exists r2. split; [ | split; [ exact E | cbn; lia ] ].
-    pose proof (sim_keys _ _ _ _ _ _ Hs2) as Hk.
+    pose proof (sim_keys _ _ _ _ _ _ _ Hs2) as Hk.
     replace (Apply_dep (env_current_code_id env) id x y)
       with (rename_ad r2 (Apply_dep (env_current_code_id env) id x1 y1))
       by (unfold rename_ad; cbn; rewrite Rx, Hy; reflexivity).
@@ -1597,7 +1617,7 @@ Lemma step_call_kind (r : list (node * node)) (a1 a : acc)
   env_should_preserve_direct_calls env1 = env_should_preserve_direct_calls env
   -> env_unit_code_ids env1 = env_unit_code_ids env ->
   ap_callee ap1 = ap_callee ap -> ap_args_arity ap1 = ap_args_arity ap ->
-  Forall2 arg_le (ap_args ap1) (ap_args ap) ->
+  Forall2 (arg_le AP) (ap_args ap1) (ap_args ap) ->
   map (renamed r) ret1 = ret -> all_below (acc_next a1) ret1 ->
   renamed r exn1 = exn -> below (acc_next a1) exn1 ->
   ck_rel (env_should_preserve_direct_calls env) (env_unit_code_ids env)
@@ -1608,7 +1628,7 @@ Proof.
   intros Hs Hc Hp Hu Hcal Har Hargs Hret Hbret Hexn Hbexn Hck.
   unfold traverse_call_kind. rewrite Hcal, Hp, Hu.
   set (closure := node_of_simple (ap_callee ap)).
-  pose proof (sim_note _ _ _ r a1 a (ap_callee ap) (ap_callee ap) Hs
+  pose proof (sim_note _ _ _ _ r a1 a (ap_callee ap) (ap_callee ap) Hs
                 (incl_refl _)) as Hs0.
   set (b1 := note_simple (ap_callee ap) a1) in *.
   set (b := note_simple (ap_callee ap) a) in *.
@@ -1635,7 +1655,7 @@ Proof.
     split; [ | split; [ exact Hw | exact Hbw ] ].
     split; [ | split; [ exact He1 | cbn; exact Hk1 ] ].
     apply sim_add; [ exact Hs1 | ]. intros g [<- | []].
-    pose proof (sim_keys _ _ _ _ _ _ Hs1) as Hk.
+    pose proof (sim_keys _ _ _ _ _ _ _ Hs1) as Hk.
     split; [ apply fact_ok_here; cbn [rename_fact map_fact]; unfold closure;
              rewrite Hw, renamed_simple by exact Hk; left; reflexivity | ].
     intros n0 [<- | [<- | []]]; [ exact Hbw | unfold closure ].
@@ -1650,7 +1670,7 @@ Proof.
     set (d1 := add_fact _ c1) in *. set (d := add_fact _ c) in *.
     assert (Hbw' : below (acc_next d1) w1) by exact Hbw.
     assert (Hcl : renamed r1 closure = closure)
-      by (unfold closure; apply renamed_simple; exact (sim_keys _ _ _ _ _ _
+      by (unfold closure; apply renamed_simple; exact (sim_keys _ _ _ _ _ _ _
         Hs1)).
     assert (Hbcl : below (acc_next d1) closure)
       by (unfold closure; destruct (ap_callee ap); cbn; auto).
@@ -1681,7 +1701,7 @@ Proof.
       split; [ | split; [ rewrite <- Hb1; exact He1 | rewrite <- Hb1; exact Hk1
         ] ].
       destruct (negb (among id (env_unit_code_ids env)));
-        [ exact (sim_grow _ _ _ _ _ _ _ Hs1 (grows_add_apply _ _ _ _ _ _))
+        [ exact (sim_grow _ _ _ _ _ _ _ _ Hs1 (grows_add_apply _ _ _ _ _ _))
         | exact Hs1 ].
   - (* Direct, known arity *)
     destruct Hck as [Hpn Hin]. rewrite Hpn, Hin. cbn [negb].
@@ -1700,7 +1720,7 @@ Proof.
     exists r1. split; [ | split; [ rewrite <- Hb1; exact He1 | rewrite <- Hb1;
       cbn; lia ] ].
     apply sim_add; [ exact Hs1 | ]. intros g [<- | []].
-    pose proof (sim_keys _ _ _ _ _ _ Hs1) as Hk.
+    pose proof (sim_keys _ _ _ _ _ _ _ Hs1) as Hk.
     split; [ apply fact_ok_here; cbn [rename_fact map_fact]; unfold closure;
              rewrite Hw, renamed_simple by exact Hk; left; reflexivity | ].
     intros n0 [<- | [<- | []]]; [ exact Hbw | unfold closure ].
@@ -1714,7 +1734,7 @@ Proof.
     destruct (env_should_preserve_direct_calls env);
       try (destruct (negb (among id (env_unit_code_ids env))));
       first [ exact Hs1
-            | exact (sim_grow _ _ _ _ _ _ _ Hs1 (grows_add_apply _ _ _ _ _ _))
+            | exact (sim_grow _ _ _ _ _ _ _ _ Hs1 (grows_add_apply _ _ _ _ _ _))
               ].
   - (* known arity, known arity *)
     destruct (Known Known_arity_code_pointer)
@@ -1737,9 +1757,10 @@ Lemma step_aliases (r : list (node * node)) (a1 a : acc)
     (add_facts (map (fun '(p, s) => Fact_alias p (node_of_simple s))
                   (combine qs xs)) (note_simples xs a)).
 Proof.
-  intros Hs Hpairs Hb Hsym. apply sim_add; [ exact (sim_notes _ _ _ _ _ _ _ _ Hs
+  intros Hs Hpairs Hb Hsym.
+  apply sim_add; [ exact (sim_notes _ _ _ _ _ _ _ _ _ Hs
     Hsym) | ].
-  pose proof (sim_keys _ _ _ _ _ _ Hs) as Hk.
+  pose proof (sim_keys _ _ _ _ _ _ _ Hs) as Hk.
   intros g Hg. apply in_map_iff in Hg as ([q1 s1] & <- & Hin).
   destruct (Hpairs q1 s1 Hin) as (s & Hin' & Hle). split.
   - cbn [rename_fact map_fact]. rewrite renamed_simple by exact Hk.
@@ -1845,22 +1866,23 @@ Proof.
   - exact E.
 Qed.
 
-Lemma step_apply (masks : finite_map (list bool)) (en : rebuild_env)
-    (r : list (node * node)) (a1 a : acc) (env1 env : traverse_env)
-    (ap ap1 : apply_expr) :
-  sim r a1 a -> env_rel masks r (acc_next a1) env1 env -> rconts en = masks ->
+Lemma step_apply (K : list continuation) (masks : finite_map (list bool))
+    (en : rebuild_env) (r : list (node * node)) (a1 a : acc)
+    (env1 env : traverse_env) (ap ap1 : apply_expr) :
+  sim r a1 a -> env_rel K masks r (acc_next a1) env1 env -> rconts en = masks ->
+  ap_continuation ap ∈ K -> ap_exn_continuation ap ∈ K ->
   call_conts_kept masks ap = true ->
   ap_callee ap1 = ap_callee ap -> ap_args_arity ap1 = ap_args_arity ap ->
   ap_continuation ap1 = ap_continuation ap ->
   ap_exn_continuation ap1 = ap_exn_continuation ap ->
   ap_return_arity ap1 = ap_return_arity ap ->
   ap_exn_extra_args ap1 = rebuild_exn_extra_args sol en ap ->
-  Forall2 arg_le (ap_args ap1) (ap_args ap) ->
+  Forall2 (arg_le AP) (ap_args ap1) (ap_args ap) ->
   ck_rel (env_should_preserve_direct_calls env) (env_unit_code_ids env)
     (ap_call_kind ap1) (ap_call_kind ap) ->
   ∃ r', stepped r a1 r' (traverse_apply env1 ap1 a1) (traverse_apply env ap a).
 Proof.
-  intros Hs Henv Hen Hkept Hcal Har Hk Hek Hra Hex Hargs Hck.
+  intros Hs Henv Hen HkK HekK Hkept Hcal Har Hk Hek Hra Hex Hargs Hck.
   unfold call_conts_kept in Hkept. apply andb_true_iff in Hkept as [Hkr Hke].
   pose proof (exn_extra_simples_rebuilt en ap ap1 Hex) as Hxs.
   rewrite Hen in Hxs.
@@ -1871,9 +1893,9 @@ Proof.
   destruct (find_cont env1 k n a1) as [rs1 b1] eqn:K1.
   destruct (find_cont env k n a) as [rs b] eqn:K0.
   destruct (step_find_cont r a1 a b1 b env1 env k (lookup k masks) n n rs1 rs
-              Hs (er_conts _ _ _ _ _ Henv k) (fun _ => eq_refl) K1 K0)
+              Hs (er_conts _ _ _ _ _ _ Henv k HkK) (fun _ => eq_refl) K1 K0)
     as (r1 & (Hs1 & He1 & Hk1) & Hps1).
-  pose proof (sim_keys _ _ _ _ _ _ Hs1) as Hkeys1.
+  pose proof (sim_keys _ _ _ _ _ _ _ Hs1) as Hkeys1.
   assert (Hrs : map (renamed r1) rs1 = rs ∧ all_below (acc_next b1) rs1).
   { destruct (lookup k masks) as [mask | ] eqn:Lm; [ | exact Hps1 ].
     destruct Hps1 as (params & -> & ->). rewrite filter_kept_true by exact Hkr.
@@ -1892,10 +1914,11 @@ Proof.
     as [eps c] eqn:X0.
   destruct (step_find_cont r1 b1 b c1 c env1 env ek (lookup ek masks) _ _
               eps1 eps Hs1
-              (er_conts _ _ _ _ _ (env_rel_ext _ _ _ _ _ _ _ He1 Hk1 Henv) ek)
+              (er_conts _ _ _ _ _ _ (env_rel_ext _ _ _ _ _ _ _ _ He1 Hk1 Henv)
+                 ek HekK)
               Hcount X1 X0)
     as (r2 & (Hs2 & He2 & Hk2) & Hps2).
-  pose proof (sim_keys _ _ _ _ _ _ Hs2) as Hkeys2.
+  pose proof (sim_keys _ _ _ _ _ _ _ Hs2) as Hkeys2.
   set (xs := exn_extra_simples ap) in *.
   (* The exception argument. *)
   assert (Exn : ∃ r3 e1 d1 e d,
@@ -1963,8 +1986,8 @@ Proof.
                    & Hbe).
   assert (Ek : (acc_next a1 <= acc_next c1)%positive) by lia.
   destruct (step_call_kind r3 d1 d env1 env ap1 ap rs1 rs e1 e Hs3
-              (er_code _ _ _ _ _ Henv) (er_pres _ _ _ _ _ Henv)
-              (er_ucids _ _ _ _ _ Henv) Hcal Har Hargs) as (r4 & S4).
+              (er_code _ _ _ _ _ _ Henv) (er_pres _ _ _ _ _ _ Henv)
+              (er_ucids _ _ _ _ _ _ Henv) Hcal Har Hargs) as (r4 & S4).
   - rewrite (map_renamed_ext r1 r3 (acc_next b1) rs1); [ exact Hrs | | exact
     Hbrs ].
     exact (ext_trans r1 r2 r3 _ _ Hk2 He2 He3).
@@ -1994,7 +2017,7 @@ Proof.
   - exists r. apply stepped_refl. exact Hs.
   - apply (IH Hinv Hstep); [ intros y a' Hy; apply Hgrow; right; exact Hy
                            | exact Hi | ].
-    apply (sim_grow _ _ _ _ _ _ _ Hs). apply Hgrow. left. reflexivity.
+    apply (sim_grow _ _ _ _ _ _ _ _ Hs). apply Hgrow. left. reflexivity.
   - destruct (Hstep x1 x r a1 a (or_introl eq_refl) Hx Hi Hs) as (r1 & S1).
     pose proof (Hinv _ _ _ _ _ Hi S1) as Hi1.
     destruct S1 as (Hs1 & He1 & Hk1).
@@ -2029,15 +2052,16 @@ Proof.
   rewrite E in G. exact G.
 Qed.
 
-Lemma step_apply_cont (masks : finite_map (list bool)) (en : rebuild_env)
+Lemma step_apply_cont (K : list continuation)
+    (masks : finite_map (list bool)) (en : rebuild_env)
     (r : list (node * node)) (a1 a : acc) (env1 env : traverse_env)
     (ac ac1 : apply_cont) :
-  sim r a1 a -> env_rel masks r (acc_next a1) env1 env -> rconts en = masks ->
-  rewrite_apply_cont sol en ac = Some ac1 ->
+  sim r a1 a -> env_rel K masks r (acc_next a1) env1 env -> rconts en = masks ->
+  ac_continuation ac ∈ K -> rewrite_apply_cont sol en ac = Some ac1 ->
   ∃ r', stepped r a1 r' (apply_cont_deps env1 ac1 a1)
           (apply_cont_deps env ac a).
 Proof.
-  intros Hs Henv Hen E. unfold rewrite_apply_cont in E.
+  intros Hs Henv Hen HkK E. unfold rewrite_apply_cont in E.
   destruct (existsb (simple_has_no_source sol) (ac_args ac)); [ discriminate |
     ].
   injection E as <-. rewrite Hen. unfold apply_cont_deps. cbn [ac_args
@@ -2052,9 +2076,9 @@ Proof.
   assert (Hcount : lookup k masks = None -> length xs1 = length xs).
   { intros Hn. unfold xs1. rewrite Hn. apply length_map. }
   destruct (step_find_cont r a1 a b1 b env1 env k (lookup k masks) _ _ ps1 ps
-              Hs (er_conts _ _ _ _ _ Henv k) Hcount K1 K0)
+              Hs (er_conts _ _ _ _ _ _ Henv k HkK) Hcount K1 K0)
     as (r1 & (Hs1 & He1 & Hk1) & Hps).
-  pose proof (sim_keys _ _ _ _ _ _ Hs1) as Hkeys.
+  pose proof (sim_keys _ _ _ _ _ _ _ Hs1) as Hkeys.
   exists r1. split; [ | split; [ exact He1 | rewrite acc_next_add_facts,
                                      acc_next_note_simples; exact Hk1 ] ].
   unfold xs1 in *. destruct (lookup k masks) as [mask | ].
@@ -2071,19 +2095,38 @@ Proof.
 Qed.
 
 
-Lemma env_rel_stepped (masks : finite_map (list bool))
-    (env1 env : traverse_env) (r : list (node * node)) (a1 : acc)
-    (r' : list (node * node)) (a1' a' : acc) :
-  env_rel masks r (acc_next a1) env1 env -> stepped r a1 r' a1' a' ->
-  env_rel masks r' (acc_next a1') env1 env.
+Lemma env_rel_stepped (K : list continuation)
+    (masks : finite_map (list bool)) (env1 env : traverse_env)
+    (r : list (node * node)) (a1 : acc) (r' : list (node * node))
+    (a1' a' : acc) :
+  env_rel K masks r (acc_next a1) env1 env -> stepped r a1 r' a1' a' ->
+  env_rel K masks r' (acc_next a1') env1 env.
 Proof.
-  intros H (_ & He & Hk). exact (env_rel_ext _ _ _ _ _ _ _ He Hk H).
+  intros H (_ & He & Hk). exact (env_rel_ext _ _ _ _ _ _ _ _ He Hk H).
 Qed.
 
-Lemma step_switch (masks : finite_map (list bool)) (en : rebuild_env)
-    (r : list (node * node)) (a1 a : acc) (env1 env : traverse_env)
-    (s : simple) (arms : list (Z * apply_cont)) :
-  sim r a1 a -> env_rel masks r (acc_next a1) env1 env -> rconts en = masks ->
+Lemma rewrite_apply_cont_continuation (en : rebuild_env)
+    (ac ac1 : apply_cont) :
+  rewrite_apply_cont sol en ac = Some ac1 ->
+  ac_continuation ac1 = ac_continuation ac.
+Proof.
+  unfold rewrite_apply_cont. destruct (existsb _ _); [ discriminate | ].
+  intros E. injection E as <-. reflexivity.
+Qed.
+
+Lemma step_switch (K : list continuation) (masks : finite_map (list bool))
+    (en : rebuild_env) (r : list (node * node)) (a1 a : acc)
+    (env1 env : traverse_env) (s : simple) (arms : list (Z * apply_cont)) :
+  sim r a1 a -> env_rel K masks r (acc_next a1) env1 env -> rconts en = masks ->
+  (∀ d ac1,
+     (d, ac1)
+     ∈ flat_map
+         (fun '(d, ac) =>
+            match rewrite_apply_cont sol en ac with
+            | Some ac1 => [(d, ac1)]
+            | None => []
+            end) (Keyed.compact Z.eqb arms) ->
+     ac_continuation ac1 ∈ K) ->
   ∃ r', stepped r a1 r'
           (traverse_switch env1 (rewrite_simple sol en s)
              (flat_map
@@ -2094,7 +2137,7 @@ Lemma step_switch (masks : finite_map (list bool)) (en : rebuild_env)
                    end) (Keyed.compact Z.eqb arms)) a1)
           (traverse_switch env s arms a).
 Proof.
-  intros Hs Henv Hen. unfold traverse_switch.
+  intros Hs Henv Hen HK. unfold traverse_switch.
   pose proof (subrel_flat_map (rewrite_apply_cont sol en)
                 (Keyed.compact Z.eqb arms)) as Hsub.
   set (arms1 := flat_map _ (Keyed.compact Z.eqb arms)) in *.
@@ -2104,21 +2147,24 @@ Proof.
     exact (keyed_compact_distinct Z Z.eqb z_eqb_decides_equality _ arms). }
   rewrite (keyed_compact_nodup Z.eqb z_eqb_decides_equality arms1 Hnd).
   pose proof (step_cond_any_usage r a1 a env1 env (rewrite_simple sol en s) s
-                Hs (er_code _ _ _ _ _ Henv) (rewrite_simple_le sol en s)) as
+                Hs (er_code _ _ _ _ _ _ Henv) (rewrite_simple_le sol en s)) as
                   Hs0.
   assert (Hn0 : acc_next (cond_any_usage env1 (rewrite_simple sol en s) a1)
                 = acc_next a1).
   { unfold cond_any_usage. destruct (env_current_code_id env1);
       cbn; destruct (rewrite_simple sol en s); reflexivity. }
   destruct (step_fold_subrel
-              (fun r0 b1 => env_rel masks r0 (acc_next b1) env1 env)
+              (fun r0 b1 => env_rel K masks r0 (acc_next b1) env1 env)
               _ (fun a0 '(_, ac) => apply_cont_deps env1 ac a0)
               (fun a0 '(_, ac) => apply_cont_deps env ac a0) _ _ Hsub
-              (env_rel_stepped masks env1 env)) with (r := r)
+              (env_rel_stepped K masks env1 env)) with (r := r)
     (a1 := cond_any_usage env1 (rewrite_simple sol en s) a1)
     (a := cond_any_usage env s a) as (r' & S).
-  - intros [d1 ac1] [d ac] r0 b1 b _ [_ Hac] Hi Hsb. cbn in Hac.
-    exact (step_apply_cont masks en r0 b1 b env1 env ac ac1 Hsb Hi Hen Hac).
+  - intros [d1 ac1] [d ac] r0 b1 b Hin [_ Hac] Hi Hsb. cbn in Hac.
+    apply (step_apply_cont K masks en r0 b1 b env1 env ac ac1 Hsb Hi Hen);
+      [ | exact Hac ].
+    rewrite <- (rewrite_apply_cont_continuation en ac ac1 Hac).
+    exact (HK d1 ac1 Hin).
   - intros [d ac] a' _. apply grows_apply_cont_deps.
   - rewrite Hn0. exact Henv.
   - exact Hs0.
@@ -2160,7 +2206,7 @@ Proof.
              (with_kinds (p :: rest) (hm_params_kinds md)))) rest).
   - apply step_cond_any_usage; [ | exact Hc | left; reflexivity ].
     apply sim_add; [ exact Hs | ]. intros g [<- | []].
-    pose proof (sim_keys _ _ _ _ _ _ Hs) as Hk.
+    pose proof (sim_keys _ _ _ _ _ _ _ Hs) as Hk.
     split; [ apply fact_ok_here; cbn; rewrite renamed_variable' by exact Hk;
              left; reflexivity | ].
     intros n0 [<- | []]. exact I.
@@ -2198,12 +2244,12 @@ Qed.
 
 Lemma step_block_deps (r : list (node * node)) (a1 a : acc) (en : rebuild_env)
     (base : node) (fields : list simple) :
-  sim r a1 a -> (∀ m, base <> Node_made m) ->
+  sim r a1 a -> (∀ m, base <> Node_made m) -> s_has_source sol base = true ->
   sim r (block_deps base (rebuild_fields sol en base 0 fields) a1)
     (block_deps base fields a).
 Proof.
-  intros Hs Hb. unfold block_deps.
-  pose proof (sim_keys _ _ _ _ _ _ Hs) as Hk.
+  intros Hs Hb Hsrc. unfold block_deps.
+  pose proof (sim_keys _ _ _ _ _ _ _ Hs) as Hk.
   assert (Hsym : incl (simple_symbols (rebuild_fields sol en base 0 fields))
                    (simple_symbols fields)).
   { clear. generalize 0. induction fields as [ | s fields IH]; intros k;
@@ -2218,7 +2264,7 @@ Proof.
       exact (simple_le_symbols _ _ _ (rewrite_simple_le sol en s) x
                ltac:(cbn; rewrite app_nil_r; exact Hx)).
     - right. exact (IH (S k) x Hx). }
-  apply sim_add; [ exact (sim_notes _ _ _ _ _ _ _ _ Hs Hsym) | ].
+  apply sim_add; [ exact (sim_notes _ _ _ _ _ _ _ _ _ Hs Hsym) | ].
   intros g Hg. apply in_app_or in Hg as [Hg | Hg].
   - apply in_map_iff in Hg as ([i s1] & <- & Hin).
     destruct (rebuild_fields_le en base fields 0 i s1 Hin)
@@ -2228,7 +2274,8 @@ Proof.
       destruct Hle as [-> | ((c & ->) & Hu)].
       * apply fact_ok_here. apply in_or_app. left. apply in_map_iff.
         exists (i, s). split; [ reflexivity | exact Hs' ].
-      * eapply fact_ok_pois_here; [ | constructor; exact Hu ].
+      * eapply fact_ok_pois_here;
+          [ | constructor; [ exact Hu | exact Hsrc | reflexivity ] ].
         apply in_or_app. left. apply in_map_iff.
         exists (i, s). split; [ reflexivity | exact Hs' ].
     + intros n0 Hn0. cbn in Hn0. destruct Hn0 as [<- | [<- | []]];
@@ -2283,7 +2330,7 @@ Lemma step_prim_default (r : list (node * node)) (a1 a : acc)
        (if prim_has_arbitrary_effects p then cond_any_usage env (Var x) a
         else a)).
 Proof.
-  intros Hs Hc Hi. pose proof (sim_keys _ _ _ _ _ _ Hs) as Hk.
+  intros Hs Hc Hi. pose proof (sim_keys _ _ _ _ _ _ _ Hs) as Hk.
   assert (Hs0 : sim r
     (if prim_has_arbitrary_effects p then cond_any_usage env1 (Var x) a1
      else a1)
@@ -2311,8 +2358,8 @@ Lemma step_accessor (r : list (node * node)) (a1 a : acc) (x : variable)
     (add_fact (Fact_accessor (Node_variable x) f (node_of_simple s))
        (note_simple s a)).
 Proof.
-  intros Hs. pose proof (sim_keys _ _ _ _ _ _ Hs) as Hk.
-  apply sim_add; [ exact (sim_note _ _ _ _ _ _ _ _ Hs (incl_refl _)) | ].
+  intros Hs. pose proof (sim_keys _ _ _ _ _ _ _ Hs) as Hk.
+  apply sim_add; [ exact (sim_note _ _ _ _ _ _ _ _ _ Hs (incl_refl _)) | ].
   intros g [<- | []]. split.
   - apply fact_ok_here. cbn. rewrite renamed_variable', renamed_simple
       by exact Hk. left. reflexivity.
@@ -2325,7 +2372,7 @@ Lemma step_any_source_var (r : list (node * node)) (a1 a : acc)
   sim r (add_fact (Fact_any_source (Node_variable x)) a1)
     (add_fact (Fact_any_source (Node_variable x)) a).
 Proof.
-  intros Hs. pose proof (sim_keys _ _ _ _ _ _ Hs) as Hk.
+  intros Hs. pose proof (sim_keys _ _ _ _ _ _ _ Hs) as Hk.
   apply sim_add; [ exact Hs | ]. intros g [<- | []]. split.
   - apply fact_ok_here. cbn. rewrite renamed_variable' by exact Hk.
     left. reflexivity.
@@ -2335,21 +2382,22 @@ Qed.
 Lemma step_box (r : list (node * node)) (a1 a : acc) (x : variable)
     (bn : boxable_number) (s1 s : simple) :
   sim r a1 a -> simple_le sol s1 s ->
+  s_has_source sol (Node_variable x) = true ->
   sim r (add_fact (Fact_constructor (Node_variable x) (Field_boxed_number bn)
                      (node_of_simple s1)) (note_simple s1 a1))
     (add_fact (Fact_constructor (Node_variable x) (Field_boxed_number bn)
                  (node_of_simple s)) (note_simple s a)).
 Proof.
-  intros Hs Hle. pose proof (sim_keys _ _ _ _ _ _ Hs) as Hk.
+  intros Hs Hle Hsrc. pose proof (sim_keys _ _ _ _ _ _ _ Hs) as Hk.
   apply sim_add;
-    [ exact (sim_note _ _ _ _ _ _ _ _ Hs (simple_le_symbols _ _ _ Hle)) | ].
+    [ exact (sim_note _ _ _ _ _ _ _ _ _ Hs (simple_le_symbols _ _ _ Hle)) | ].
   intros g [<- | []]. split.
   - cbn [rename_fact map_fact]. rewrite renamed_variable', renamed_simple
       by exact Hk.
     destruct Hle as [-> | ((c & ->) & Hu)];
       [ apply fact_ok_here; left; reflexivity | ].
     eapply fact_ok_pois_here; [ left; reflexivity | ].
-    constructor. left. exact Hu.
+    constructor; [ left; exact Hu | exact Hsrc | reflexivity ].
   - intros n0 [<- | [<- | []]]; [ exact I | destruct s1; cbn; exact I ].
 Qed.
 
@@ -2363,10 +2411,11 @@ Lemma step_prim_map (r : list (node * node)) (a1 a : acc)
   (∀ f s, Fact_accessor (Node_variable x) f (node_of_simple s)
             ∈ acc_facts (traverse_prim env x p args a) ->
      s_has_usage sol (node_of_simple s) = true) ->
+  s_has_source sol (Node_variable x) = true ->
   sim r (traverse_prim env1 x p (map (rewrite_simple sol en) args) a1)
     (traverse_prim env x p args a).
 Proof.
-  intros Hs Hc Hmb Hmi Hla Hused.
+  intros Hs Hc Hmb Hmi Hla Hused Hsrc.
   assert (Hdef := step_prim_default r a1 a env1 env x p
                     (map (rewrite_simple sol en) args) args Hs Hc
                     (free_names_map_rewrite en args)).
@@ -2383,7 +2432,7 @@ Proof.
     destruct args as [ | s0 [ | s1 rest ] ]; cbn [map] in *;
     intros Use; try exact Hdef.
   all: first
-    [ apply step_box; [ exact Hs | apply rewrite_simple_le ]
+    [ apply step_box; [ exact Hs | apply rewrite_simple_le | exact Hsrc ]
     | rewrite (Use _ s0) by (cbn; intuition);
       first [ apply step_any_source_var; apply step_accessor; exact Hs
             | apply step_accessor; exact Hs ] ].
@@ -2397,9 +2446,9 @@ Lemma step_alias_simple (r : list (node * node)) (a1 a : acc) (x : variable)
     (add_fact (Fact_alias (Node_variable x) (node_of_simple s))
        (note_simple s a)).
 Proof.
-  intros Hs Hle. pose proof (sim_keys _ _ _ _ _ _ Hs) as Hk.
+  intros Hs Hle. pose proof (sim_keys _ _ _ _ _ _ _ Hs) as Hk.
   apply sim_add;
-    [ exact (sim_note _ _ _ _ _ _ _ _ Hs (simple_le_symbols _ _ _ Hle)) | ].
+    [ exact (sim_note _ _ _ _ _ _ _ _ _ Hs (simple_le_symbols _ _ _ Hle)) | ].
   intros g [<- | []]. split.
   - cbn [rename_fact map_fact]. rewrite renamed_variable', renamed_simple
       by exact Hk.
@@ -2421,11 +2470,16 @@ Lemma step_named (r : list (node * node)) (a1 a : acc)
   (∀ f s, Fact_accessor (Node_variable x) f s ∈ acc_facts (traverse_named env x
     d a)
      -> s_has_usage sol (Node_variable x) = true -> s_has_usage sol s = true)
-  ->
+  -> is_dead_var sol x kind = false ->
   sim r (traverse_named env1 x (rebuild_named sol en x d) a1)
     (traverse_named env x d a).
 Proof.
-  intros Hs Hc Hpl Hnc Hused Hbox Hacc.
+  intros Hs Hc Hpl Hnc Hused Hbox Hacc Hdead.
+  assert (Hsrc : value_or_naked kind = true ->
+                 s_has_source sol (Node_variable x) = true).
+  { intros Hv. unfold is_dead_var in Hdead.
+    destruct kind; try discriminate; apply negb_false_iff in Hdead;
+      exact Hdead. }
   assert (Hx : value_or_naked kind = true ->
                s_has_usage sol (Node_variable x) = true).
   { intros Hv. unfold is_var_used in Hused.
@@ -2439,8 +2493,8 @@ Proof.
     destruct (prim_of_block_dec p) as [Hb | Hb].
     + destruct Hb as [(k & ->) | (m & t & ->)]; cbn [rebuild_named
       traverse_named
-        traverse_prim]; apply step_block_deps; [ exact Hs | discriminate
-                                               | exact Hs | discriminate ].
+        traverse_prim]; apply step_block_deps; try exact Hs; try discriminate;
+        apply Hsrc; exact Hpl.
     + assert (Hla : p <> Region_primitive Local_allocation)
         by (intros ->; discriminate Hpl).
       replace (rebuild_named sol en x (Prim p args))
@@ -2451,11 +2505,13 @@ Proof.
                     args)
                            a1) (traverse_prim env x p args a)).
         { intros Hnr. apply step_prim_map; [ exact Hs | exact Hc | | | exact Hla
-          | ].
+          | | ].
           - intros k0 E. apply Hb. left. exists k0. exact E.
           - intros m t E. apply Hb. right. exists m, t. exact E.
           - intros f s0 Hin. apply (Hacc f _ Hin). apply Hx.
-            destruct p; try exact Hpl. exfalso. exact (Hnr _ eq_refl). }
+            destruct p; try exact Hpl. exfalso. exact (Hnr _ eq_refl).
+          - apply Hsrc. destruct p; try exact Hpl. exfalso.
+            exact (Hnr _ eq_refl). }
         destruct p as [u | b | v | h | rp];
           try (apply Gen; intros rp0 E; discriminate E).
         destruct rp; try (exfalso; exact (Hla eq_refl));
@@ -2514,12 +2570,12 @@ Lemma step_closure (r : list (node * node)) (a1 a : acc)
     (bound : list node) :
   sim r a1 a ->
   incl (env_value_slots_to_keep env1) (env_value_slots_to_keep env) ->
-  code_ok cds1 cds id ->
+  code_ok cds1 cds id -> s_has_source sol (Node_variable x) = true ->
   sim r (traverse_named env1 x
            (rebuild_set sol en bound (Closure_of_set slot [(f, id)] vs)) a1)
     (traverse_named env x (Closure_of_set slot [(f, id)] vs) a).
 Proof.
-  intros Hs Hslots Hok. cbn [rebuild_set traverse_named].
+  intros Hs Hslots Hok Hsrc. cbn [rebuild_set traverse_named].
   unfold traverse_closure_of_set.
   assert (C : compact [(f, id)] = [(f, id)]).
   { unfold compact, tabulate, domain. cbn. rewrite Pos.eqb_refl.
@@ -2529,7 +2585,7 @@ Proof.
   apply Pos.eqb_eq in E. subst f. cbn [closures_of_set].
   rewrite Pos.eqb_refl. cbn [map].
   unfold record_set_of_closures_deps. cbn [List.fold_left].
-  pose proof (sim_keys _ _ _ _ _ _ Hs) as Hk.
+  pose proof (sim_keys _ _ _ _ _ _ _ Hs) as Hk.
   set (vs1 := rebuild_value_slots sol en bound vs).
   set (k1 := filter (fun '(w, _) => should_keep_value_slot env1 w)
                (compact vs1)).
@@ -2550,7 +2606,7 @@ Proof.
                = Closure_dep (Node_variable x) id)
     by (unfold rename_cld; cbn; rewrite renamed_variable' by exact Hk;
         reflexivity).
-  assert (Hs1 := sim_push_closure _ _ _ r a1 a (Closure_dep (Node_variable x)
+  assert (Hs1 := sim_push_closure _ _ _ _ r a1 a (Closure_dep (Node_variable x)
     id)
                    Hs I Hok).
   rewrite Er in Hs1.
@@ -2572,7 +2628,8 @@ Proof.
         destruct Hle as [-> | ((c & ->) & Hu)].
         -- apply fact_ok_here. apply in_or_app. left. apply in_map_iff.
            exists (w, s). split; [ reflexivity | exact Hin0 ].
-        -- eapply fact_ok_pois_here; [ | constructor; left; exact Hu ].
+        -- eapply fact_ok_pois_here;
+             [ | constructor; [ left; exact Hu | exact Hsrc | reflexivity ] ].
            apply in_or_app. left. apply in_map_iff.
            exists (w, s). split; [ reflexivity | exact Hin0 ].
       * intros n0 [<- | [<- | []]]; [ exact I | destruct s1; cbn; exact I ].
