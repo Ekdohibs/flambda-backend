@@ -80,10 +80,17 @@
 
    The units meet the premises of [fix_never_fails_callees_statement]
    and of [fix_never_fails_full_statement], with a least solution. The
-   compiler builds none of them: a call whose return arity is not that of
-   its code, a call of known arity of what is not a closure, or code with
-   no parameter, is not made by its front end or by Simplify from a
-   well-typed program. *)
+   compiler is given the first two from OCaml, in a branch of a GADT
+   match that never runs: Simplify, in a compilation unit with join
+   points, makes a direct call of a closure read off a variant; inlined
+   into a unit compiled without join points nor unboxing of continuation
+   parameters, with the closure's path pruned, the call stays, off a
+   field whose only source is a block (rebuild.ml stops: "Empty
+   potentially called code_ids") or a closure of other code, to which
+   the reaper turns the call (and [make_apply_wrapper] stops when that
+   code changes its calling convention). Code with no group of
+   parameters is not well formed: a code has at least one group,
+   possibly empty (that of a function of an unboxed unit). *)
 
 From Stdlib Require Import ZArith List Bool.
 From OxCamlStdlib Require Import OxCamlLogic OxCamlList.

@@ -66,11 +66,20 @@
    to be unboxed: [x90] has no source, so that the any usage of [x91]
    reaches no allocation. The compiler, given the same unit, would stop
    with a fatal error in the rebuild of the set of [x61]
-   ([fold2_subset_u] of rebuild.ml, "[fold2_unboxed_subset]"); it never
-   projects a function slot off a block. So "unboxed alike" needs,
-   besides the recursions ending with no fatal error, that every node
-   read off a use at a function slot be a closure of a set that holds
-   that function slot. *)
+   ([fold2_subset_u] of rebuild.ml, "[fold2_unboxed_subset]"). The
+   compiler is given such units from OCaml: in a branch of a GADT match
+   that never runs, Simplify, in a compilation unit with join points,
+   inlines a call of a closure read off a variant, leaving a projection
+   of a function slot off the field; inlined into a unit compiled
+   without join points nor unboxing of continuation parameters, with the
+   closure's path pruned, the projection stays, off a field whose only
+   source is a block, and the compiler stops in its unboxing analysis
+   ("flows to both unboxed and non-unboxed variables"). So "unboxed
+   alike" needs, besides the recursions ending with no fatal error, that
+   every node read off a use at a function slot be a closure of a set
+   that holds that function slot: a premise that units from OCaml do not
+   meet, or an unboxing that follows a function slot only off such
+   closures. *)
 
 From Stdlib Require Import ZArith List Bool.
 From OxCamlStdlib Require Import OxCamlLogic OxCamlList.
