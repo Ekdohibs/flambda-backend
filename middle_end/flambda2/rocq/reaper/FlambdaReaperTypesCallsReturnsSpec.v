@@ -103,7 +103,9 @@
      keep, in the body of code, the shapes of the results of the code at
      its return continuation ([code_K] of the shape of the code), which
      its relation of continuations ([conts_rel], [cont_rel]) does not
-     record. *)
+     record. They are in FlambdaReaperTypesCallsAtReturnSpec.v, with the
+     simulation that keeps them (FlambdaReaperTypesCallsShapesProofs.v),
+     as are the unboxed results with the pairs read off the fragment. *)
 
 From Stdlib Require Import ZArith List Bool.
 From OxCamlStdlib Require Import OxCamlLogic OxCamlList.
