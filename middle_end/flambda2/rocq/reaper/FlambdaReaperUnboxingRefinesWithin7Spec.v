@@ -113,7 +113,15 @@
      has no use, into a node that nothing uses: [analysis_within_rebuilt]
      fails for every renaming, and [analysis_within_needed] passes, no
      rule on the facts of the first rebuilt unit asking the parameter a
-     constant. *)
+     constant.
+
+   FlambdaReaperUnboxingRefinesWithin8Spec.v has a unit of the class with
+   no any usage of the constants that fails [analysis_within_needed] for
+   every renaming ([asked_constant] asks a parameter a constant at the
+   position of a constant given to other code), a form of the check that
+   asks a parameter a constant only by a call that reaches it, and the
+   statements with the arguments asked to be kept only at the calls of
+   the first rebuilt unit. *)
 
 From Stdlib Require Import ZArith List Bool.
 From OxCamlStdlib Require Import OxCamlLogic.
