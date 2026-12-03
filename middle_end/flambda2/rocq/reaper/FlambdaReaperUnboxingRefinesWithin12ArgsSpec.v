@@ -97,7 +97,12 @@
      is dropped by the mask of a direct call, the constants having no any
      usage, meets every premise of
      [plain_read_nonvalue_poisoned_statement] but [dropped_unused], and
-     passes [analysis_within_read] with no renaming. *)
+     passes [analysis_within_read] with no renaming.
+
+   FlambdaReaperUnboxingRefinesWithin13Spec.v derives [poison_args_ok]
+   and [poison_args_unused] at the calls of known arity whose mask drops
+   the argument from that mask, with the flag [Auto] ([dropped_masked],
+   [dropped_unused_masked]). *)
 
 From Stdlib Require Import ZArith List Bool.
 From OxCamlStdlib Require Import OxCamlLogic.
