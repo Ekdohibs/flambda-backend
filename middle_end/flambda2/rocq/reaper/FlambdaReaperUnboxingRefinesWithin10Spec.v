@@ -90,6 +90,10 @@
    constants any usage. [returns_unused_ok F T]: the nodes of the returns
    of the witnesses of the unit with no use have no usages in [T], a
    property of the least tables that the statements take as a premise.
+   FlambdaReaperUnboxingRefinesWithin11Spec.v derives it for the class
+   ([plain_returns_unused_statement]), and states the seven statements
+   below without it ([plain_read_valued_least_statement] and the six
+   [plain_least_*] statements).
    - [plain_read_valued_statement]: every unit of the class whose
      arguments the first rebuild keeps, with [valued_unit] and
      [returns_unused_ok] and no premise on the constants, passes
