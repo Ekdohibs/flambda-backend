@@ -91,7 +91,16 @@
    - [dead_handler_example_statement]: a unit whose handler, never applied,
      calls code whose parameter has no use meets these premises with the
      flag [Auto], fails [kept_calls_ok] of [args_kept], and passes the
-     finer check with no renaming. *)
+     finer check with no renaming.
+
+   FlambdaReaperUnboxingRefinesWithin9Spec.v has a unit of the class with
+   no any usage of the constants that fails [analysis_within_reached] for
+   every renaming ([asked_reached] asks the reader of a field a constant
+   wherever a block gives a constant to a field of the same name), a form
+   of the check that asks a reader a constant only by a block that it
+   reads, and, for every unit of the class with no premise on the
+   constants, either check reduced to its part on the usages of the
+   constants. *)
 
 From Stdlib Require Import ZArith List Bool.
 From OxCamlStdlib Require Import OxCamlLogic.
