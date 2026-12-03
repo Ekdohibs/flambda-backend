@@ -107,7 +107,14 @@
    - [dropped_argument_example_statement]: a unit of the class whose first
      rebuild gives the argument of a call poison meets every other premise
      of [plain_reached_usages_statement], and passes both checks with no
-     renaming. *)
+     renaming.
+
+   FlambdaReaperUnboxingRefinesWithin10Spec.v has a unit of the class with
+   no any usage of the constants that fails [read_usages_ok], and so
+   [analysis_within_read], for every renaming (a parameter of kind
+   [Region], which the rebuild keeps with no use, given poison), and the
+   plain statements with the arguments that the mask of the rebuild drops
+   given no use in place of every argument kept. *)
 
 From Stdlib Require Import ZArith List Bool.
 From OxCamlStdlib Require Import OxCamlLogic.
