@@ -67,10 +67,11 @@
    first states does ([params_frame]), and the second run gives
    the variables of the fields of an unboxed name for an unboxed
    parameter ([args_frame]), so that the code enters with them bound to
-   the fields of what the first gives ([call_code_entered_u]). The calls
-   that return through wrappers or never return, and the calls whose code
-   is not known, are of code none of whose parameters is unboxed
-   ([call_ok_c], [ci_plain]). The exception continuation of a call with extra
+   the fields of what the first gives ([call_code_entered_u]); so may a
+   call that returns through wrappers ([call_ok_u]). The calls that never
+   return, and the calls whose code is not known, are of code none of
+   whose parameters is unboxed ([call_ok_c], [ci_plain]). The exception
+   continuation of a call with extra
    arguments is the frame of the handler with them, in both runs
    ([cont_rel_extra]). A call of a plain variable [f] whose code is not
    known is the same in both too ([rr_call_ind]): the callee holds the
@@ -208,13 +209,15 @@ Definition proj_lets (cs : function_slot) (y : simple)
 
 (* The wrappers of a call in the two runs, of parameters [cps] and [wps],
    which give the continuation of the call the arguments [cargs] and
-   [wargs]: given what the callee returns, the second accepts it where the
-   first does, and gives the continuation what the first gives it. *)
+   [wargs]: given what the callee returns, of the kinds of the parameters,
+   the second accepts it where the first does, and gives the continuation
+   what the first gives it. *)
 Definition wrap_ok (cps : list variable) (cmd : handler_metadata)
     (cargs : list simple) (wps : list variable) (wmd : handler_metadata)
     (wargs : list simple) : Prop :=
   hm_params_kinds wmd = hm_params_kinds cmd
   ∧ (∀ (S : static_env) (vs : list value),
+       kinds_eqb (map kind_of_value vs) (hm_params_kinds cmd) = true ->
        values_of_subkinds S vs (hm_params_subkinds cmd) = true ->
        values_of_subkinds S vs (hm_params_subkinds wmd) = true)
   ∧ ∀ (vs : list value) (cv wv hv : env),
@@ -378,6 +381,15 @@ Definition call_ok_c (ap : apply_expr) (id : code_id) (ci : code_info)
   ∧ forallb (plain_simple M) (exn_extra_simples ap) = true
   ∧ length (ap_args_arity ap) = ci_nparams ci
   ∧ plain_shapes (ci_params ci) = true.
+
+(* A call of the code [id] whose class is [ci], to which the second run
+   gives the arguments [args'] at the arity [aa']: as [rr_call]. *)
+Definition call_ok_u (ap : apply_expr) (id : code_id) (ci : code_info)
+    (args' : list simple) (aa' : arity) : Prop :=
+  ap_call_kind ap = Direct id ∧ CS id = Some ci ∧ callee_ok ci (ap_callee ap)
+  ∧ args_frame ci ap args' aa'
+  ∧ forallb (plain_simple M) (exn_extra_simples ap) = true
+  ∧ length (ap_args_arity ap) = ci_nparams ci.
 
 (* A call [ap] of [f] whose code is not known: of known arity, of code
    whose [my_closure] is plain where the flow may bring it to [f]; or of
@@ -603,10 +615,11 @@ Inductive rr : list continuation -> expr -> expr -> Prop :=
      parameters of [W]: the wrappers give its continuation [k] what the
      callee returns alike. *)
   | rr_call_wraps (D : list continuation) (ap : apply_expr) (id : code_id)
-      (ci : code_info) (k wc : continuation) (cps : list variable)
+      (ci : code_info) (args' : list simple) (aa' : arity)
+      (k wc : continuation) (cps : list variable)
       (cmd : handler_metadata) (cargs : list simple) (w : continuation)
       (wps : list variable) (wmd : handler_metadata) (wargs : list simple) :
-    call_ok_c ap id ci ->
+    call_ok_u ap id ci args' aa' ->
     wc <> ap_exn_continuation ap -> w <> ap_exn_continuation ap ->
     k ∉ D -> ap_exn_continuation ap ∉ D ->
     (∀ z : variable, z ∈ cps ++ wps -> W z) ->
@@ -615,7 +628,7 @@ Inductive rr : list continuation -> expr -> expr -> Prop :=
       (Let_cont_non_recursive wc (Handler cps cmd (wrapper_body k cargs))
          (Apply (with_continuation ap wc)))
       (Let_cont_non_recursive w (Handler wps wmd (wrapper_body k wargs))
-         (Apply (with_continuation ap w)))
+         (Apply (with_continuation (with_args ap args' aa') w)))
   (* A call of unknown arity of a plain variable [f] whose code is not
      known, which may over-apply: the code that the flow may bring to the
      closure of what [f] holds, and the code that what is left of an
@@ -780,9 +793,11 @@ Definition related_main (s t : state) : Prop :=
   ∧ state_reads s = state_reads t.
 
 Definition related_call (s t : state) : Prop :=
-  ∃ (ap : apply_expr) (k2 : continuation) (id : code_id) (ci : code_info),
-    state_expr s = Apply ap ∧ state_expr t = Apply (with_continuation ap k2)
-    ∧ call_ok_c ap id ci
+  ∃ (ap : apply_expr) (k2 : continuation) (id : code_id) (ci : code_info)
+    (args' : list simple) (aa' : arity),
+    state_expr s = Apply ap
+    ∧ state_expr t = Apply (with_continuation (with_args ap args' aa') k2)
+    ∧ call_ok_u ap id ci args' aa'
     ∧ env_rel_c (state_vars s) (state_vars t)
     ∧ cont_rel (resolve (ap_continuation ap) (state_conts s))
         (resolve k2 (state_conts t))
@@ -1515,8 +1530,9 @@ Proof.
     + right. exact Hk1.
   (* A call through a wrapper of each run. *)
   - cbn [free_continuations_of_expr binds_statics ap_continuation
-         ap_exn_continuation with_continuation free_continuations_of_handler
-         handler_binds_statics wrapper_body ac_continuation app].
+         ap_exn_continuation with_continuation with_args
+         free_continuations_of_handler handler_binds_statics wrapper_body
+         ac_continuation app].
     split; [ | intros Hb; discriminate Hb ].
     intros k0 [<- | Hk0]; [ left; left; reflexivity | ].
     apply in_without_iff in Hk0 as [Hk0 Hnk].
@@ -1804,7 +1820,7 @@ Proof.
                  wrapper_body ac_continuation app]; left; reflexivity);
       assert (Hf2 : ap_exn_continuation ap ∈ free_continuations_of_expr q)
         by (cbn [free_continuations_of_expr free_continuations_of_handler
-                 wrapper_body ac_continuation app with_continuation
+                 wrapper_body ac_continuation app with_continuation with_args
                  ap_continuation ap_exn_continuation];
             right; apply in_without_iff;
             split; [ right; left; reflexivity | ];
@@ -2880,12 +2896,12 @@ Proof.
       + intros p Hp. rewrite Hp in Hshape. exact (IHc [p] Hshape). }
   2: { (* The wrappers: both runs come within them. *)
     destruct Hwrap as (Hkinds & Hsk & Hbind). rewrite Hkinds.
-    destruct (kinds_eqb (map kind_of_value vs) (hm_params_kinds cmd));
-      [ | exact I ].
+    destruct (kinds_eqb (map kind_of_value vs) (hm_params_kinds cmd))
+      eqn:Hke; [ | exact I ].
     destruct (values_of_subkinds S vs (hm_params_subkinds cmd)) eqn:Hs;
       [ | exact I ].
     rewrite (values_of_subkinds_same_values S' S vs _ (proj1 Hst)),
-      (Hsk S vs Hs).
+      (Hsk S vs Hke Hs).
     destruct (bind_params cps vs cvars) as [hv | ] eqn:Hb; [ | exact I ].
     destruct (Hbind vs cvars wvars hv Hb) as (hv' & Hb' & Hargs).
     rewrite Hb'. eexists. split; [ reflexivity | ].
@@ -3484,8 +3500,8 @@ Proof.
     | D0 ap w wps wmd Hok Hw Hke
     | D0 ap wc cps cmd hb w wps wmd Hok Hwc Hw Hke
     | D0 k h body body' Hnk Hbody
-    | D0 ap id ci k wc cps cmd cargs w wps wmd wargs Hok Hwc Hw Hk Hke HW
-        Hwrap
+    | D0 ap id ci args' aa' k wc cps cmd cargs w wps wmd wargs Hok Hwc Hw
+        Hk Hke HW Hwrap
     | D0 ap f Hcallee Hf Hkind Hmy Hargs Hextra Hk Hke ].
   - (* A [Let] of both. *)
     rewrite step_let_exec,
@@ -3953,7 +3969,7 @@ Proof.
     rewrite step_let_cont_non_recursive. right. left. eexists.
     split; [ rewrite step_let_cont_non_recursive; reflexivity | ].
     right. left.
-    exists (with_continuation ap wc), w, id, ci.
+    exists (with_continuation ap wc), w, id, ci, args', aa'.
     cbn [state_expr state_vars state_conts state_statics state_heap
          state_reads].
     split; [ reflexivity | split; [ reflexivity | ] ].
@@ -3963,7 +3979,7 @@ Proof.
       exact (cont_rel_wrap M CH CS RCH W REM cps cmd k cargs vars conts wps wmd
                wargs vars' conts' (Hconts k Hk) Hvars HW Hwrap). }
     split.
-    { cbn [with_continuation ap_exn_continuation].
+    { cbn [with_continuation with_args ap_exn_continuation].
       rewrite (resolve_other (ap_exn_continuation ap) wc),
         (resolve_other (ap_exn_continuation ap) w)
         by (intros He; first [ exact (Hwc (eq_sym He))
@@ -3990,12 +4006,15 @@ Lemma call_answered (s t : state) :
 Proof.
   destruct s as [p vars conts S hp rcd],
     t as [q vars' conts' S' hp' rcd'].
-  intros (ap & k2 & id & ci & Hp & Hq & Hok & Hvars & Hk & Hke & Hst & Hhp
-          & Hhp' & Hrcd).
+  intros (ap & k2 & id & ci & args' & aa' & Hp & Hq & Hok & Hvars & Hk & Hke
+          & Hst & Hhp & Hhp' & Hrcd).
   cbn [state_expr state_vars state_conts state_statics state_heap
        state_reads] in *.
   subst p q hp hp' rcd'. unfold answered.
-  pose proof (call_entered ap k2 id ci vars vars' conts conts' S S' rcd Hok
+  destruct Hok as (Hkind & Hci & Hcallee & Hargs & Hextra & Hlen).
+  pose proof (call_entered_u ap (with_continuation (with_args ap args' aa') k2)
+                id ci vars vars' conts conts' S S' rcd Hkind Hci Hcallee
+                Hextra Hlen eq_refl eq_refl eq_refl eq_refl eq_refl Hargs
                 Hvars Hst)
     as Hc.
   destruct (step (State (Apply ap) vars conts S empty_heap rcd))
@@ -4146,7 +4165,7 @@ Lemma related_static_values (M : list (node * unboxed_fields))
   static_values (state_statics t) = static_values (state_statics s).
 Proof.
   intros [(D & _ & _ & _ & [Hv _] & _)
-         | [(_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & [Hv _] & _)
+         | [(_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & [Hv _] & _)
            | (_ & _ & _ & _ & _ & _ & _ & _ & [Hv _] & _)]];
     exact Hv.
 Qed.
@@ -4183,7 +4202,7 @@ Lemma related_env (M : list (node * unboxed_fields))
   env_rel_cw M CH W (state_vars s) (state_vars t).
 Proof.
   intros [(D & _ & Henv & _)
-         | [(_ & _ & _ & _ & _ & _ & _ & Henv & _)
+         | [(_ & _ & _ & _ & _ & _ & _ & _ & _ & Henv & _)
            | (_ & _ & _ & _ & _ & _ & _ & Henv & _)]];
     [ exact (env_rel_c_cw M CH W _ _ Henv)
     | exact (env_rel_c_cw M CH W _ _ Henv) | exact Henv ].
@@ -4201,7 +4220,7 @@ Lemma related_let_static (M : list (node * unboxed_fields))
   ∃ bs' : list static_binding, rr_bindings M CH CS RCH W REM bs bs'.
 Proof.
   intros [(D & Hrr & _)
-         | [(ap & _ & _ & _ & Hs & _) | (ac & _ & Hs & _)]] He;
+         | [(ap & _ & _ & _ & _ & _ & Hs & _) | (ac & _ & Hs & _)]] He;
     [ | rewrite He in Hs; discriminate Hs | rewrite He in Hs; discriminate Hs ].
   rewrite He in Hrr. inversion Hrr; subst. eexists. eassumption.
 Qed.

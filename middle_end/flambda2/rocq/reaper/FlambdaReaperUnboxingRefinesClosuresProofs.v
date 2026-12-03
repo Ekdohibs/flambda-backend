@@ -36,11 +36,13 @@
    its variant ([u_rebuild]), by the relation of
    FlambdaReaperUnboxingRefinesClosuresSimProofs.v ([rr]), a simulation.
    [rebuild_rr] builds it by induction on a unit of the wider fragment
-   of FlambdaReaperUnboxingRefinesClosuresParamsSpec.v ([repr_expr_p], for
+   of FlambdaReaperUnboxingRefinesClosuresUpSpec.v ([repr_expr_g], for
    the code [reach] that the flow may bring to the callee of a call whose
    code is not known, [RCHf], the code [rem] that what is left of an
-   over-application may call, [REMf], and the code [up] that may unbox
-   its parameters), the continuations in scope being
+   over-application may call, [REMf], the code [up] that may unbox its
+   parameters, and calls of a test [callp], which [callp_rebuilt] says
+   are rebuilt into related calls: those of [repr_call_u],
+   [call_rebuilt_u]), the continuations in scope being
    described by their
    decisions ([cinv]): those that may be applied have, in the second
    rebuild, decisions that read as kept a parameter kept with no use
@@ -83,7 +85,16 @@
    from its own parameters ([wrapper_args_u_fixed]), which give the
    continuation the same values ([wrapper_args_rename]); the parameters
    of the wrappers are named from [ff] and from [ffu] ([Wf]), after the
-   names of the unit. A call whose code is not
+   names of the unit. So may a direct call of code of [up]
+   ([up_wraps_rebuilt]), and a direct call of code that keeps its calling
+   convention ([keeps_wraps_rebuilt]): there the first rebuild makes its
+   wrapper from the mask of the continuation
+   (FlambdaReaperRebuild.make_apply_wrapper), which is that of the
+   decisions of the second ([keeps_test]); the arguments of the two
+   wrappers are the same ([wrapper_args_keeps]); with types, what the
+   parameters of the second state holds where what those of the first
+   state does, for values as many as the decisions
+   ([wrapper_cont_stated]). A call whose code is not
    known is rebuilt alike by both, at the mask read off its callee
    ([ind_call_rebuilt]); so is one of unknown arity that may over-apply
    ([over_call_rebuilt], [rr_call_over]). Code that keeps its
@@ -99,7 +110,8 @@
    FlambdaReaperUnboxingRefinesClosuresCallsSpec.v, and that within the
    wider one, for any flow, and that within the wider ones (section
    [Within], [repr_within_unit], [repr_calls_within_reach_unit],
-   [repr_reach_within_wraps_unit], [repr_wraps_within_over_unit]), so that
+   [repr_reach_within_wraps_unit], [repr_wraps_within_over_unit],
+   [repr_over_within_params_unit], [repr_params_within_up_unit]), so that
    their statements follow
    ([rebuild_repr_modes_with_refines_cc] from
    [rebuild_repr_calls_modes_with_refines_cc], and that from
@@ -142,11 +154,13 @@ From OxCamlFlambda2 Require Import FlambdaRenameApartSpec FlambdaKindModel
   FlambdaReaperUnboxingRefinesClosuresWrapsSpec
   FlambdaReaperUnboxingRefinesClosuresOverSpec
   FlambdaReaperUnboxingRefinesClosuresParamsSpec
+  FlambdaReaperUnboxingRefinesClosuresUpSpec
   FlambdaReaperUnboxingRefinesClosuresSimProofs.
 From OxCamlFlambda2 Require FlambdaReaperFlowProofs
   FlambdaReaperCallingConventionsProofs FlambdaNameAbstractionSpec
   FlambdaReaperUnboxingRefinesCallsProofs FlambdaReaperTupledProofs
-  FlambdaReaperUnboxingRefinesCallsSimProofs FlambdaFreshQuantifierSpec.
+  FlambdaReaperUnboxingRefinesCallsSimProofs FlambdaFreshQuantifierSpec
+  FlambdaSubkindProofs.
 Import ListNotations.
 
 Module URP := FlambdaReaperUnboxingRefinesProofs.
@@ -478,6 +492,21 @@ Proof.
   rewrite with_args_same in H. exact H.
 Qed.
 
+(* A call of [call_ok_c] is one of [call_ok_u], with the same arguments in
+   both terms. *)
+Lemma call_ok_c_u (M : list (node * unboxed_fields))
+    (CH : variable -> option closure_repr) (CS : code_id -> option code_info)
+    (ap : apply_expr) (id : code_id) (ci : code_info) :
+  call_ok_c M CH CS ap id ci ->
+  call_ok_u M CH CS ap id ci (ap_args ap) (ap_args_arity ap).
+Proof.
+  intros (H1 & H2 & H3 & H4 & H5 & H6 & H7).
+  split; [ exact H1 | split; [ exact H2 | split; [ exact H3 | ] ] ].
+  split; [ | exact (conj H5 H6) ].
+  unfold args_frame. rewrite H7.
+  split; [ reflexivity | split; [ reflexivity | exact H4 ] ].
+Qed.
+
 Section Rebuilds.
 
 Variable F : facts.
@@ -509,6 +538,9 @@ Variable reach : bool -> variable -> code_id -> bool.
 Variable rem : code_id -> bool.
 (* The code that may unbox its parameters. *)
 Variable up : code_id -> bool.
+(* The calls of the fragment ([repr_expr_g]), which [callp_rebuilt] says
+   are rebuilt into related calls. *)
+Variable callp : finite_map (list decision * bool) -> apply_expr -> bool.
 Hypothesis sol_closed : closed is_local (graph_of_facts F) sol.
 Hypothesis local_slots : is_local_slots_only is_local.
 Hypothesis fields_read : ∀ (x : variable) (fields : unboxed_fields)
@@ -537,8 +569,8 @@ Abbreviation fresh z := (among z (field_variables unboxed) = false).
 Abbreviation MM := (M' unboxed changed).
 Abbreviation CH := (CHf unboxed changed).
 Abbreviation repr kinds C e :=
-  (repr_expr_p F sol cannot_change code_deps unit_code_ids codes unboxed
-     changed my_closures nr reach rem up kinds C e).
+  (repr_expr_g F sol cannot_change code_deps unit_code_ids codes unboxed
+     changed my_closures nr up callp kinds C e).
 Abbreviation live e := (live_conts F sol code_deps codes e).
 
 (* The shapes of the parameters of code of [up] in the second run, from
@@ -2512,7 +2544,12 @@ Proof.
   - (* Both make one. *)
     rewrite (UW.wrapper_args_firstn (combine rd_cc ks) L ff
              : wrapper_args ff (firstn n L) _ = _).
-    apply (rr_call_wraps MM CH CSf RCHf Wf REMf D ap' id ci k); try assumption.
+    pose proof (call_ok_c_u _ _ _ _ _ _ Hok) as Hoku.
+    pose proof (rr_call_wraps MM CH CSf RCHf Wf REMf D ap' id ci (ap_args ap')
+                  (ap_args_arity ap') k)
+      as Hw.
+    rewrite with_args_same in Hw.
+    apply Hw; try assumption.
     + intros He. exact (Hff (eq_sym He)).
     + intros He. exact (Hffu (eq_sym He)).
     + intros z Hz0. apply in_app_or in Hz0 as [Hz0 | Hz0].
@@ -2522,7 +2559,7 @@ Proof.
       { cbn [hm_params_kinds make_handler_metadata].
         destruct types; cbn [hm_params_kinds]; exact Hsnd. }
       split.
-      { intros S vs Hs. destruct types; exact Hs. }
+      { intros S vs _ Hs. destruct types; exact Hs. }
       intros vs cv wv hv Hb.
       pose proof (CSP.bind_params_length _ _ _ _ Hb) as Hl.
       rewrite UW.names_from_length in Hl.
@@ -3501,6 +3538,724 @@ Proof.
            (avoids_up_free ap Hav)).
 Qed.
 
+(* A direct call of code of [up] that may return through a wrapper of
+   each rebuild ([up_wraps_call]): its arguments as [up_call_rebuilt] has
+   them, its wrappers as [wraps_rebuilt] has them. *)
+Lemma up_wraps_rebuilt (C : finite_map (list decision * bool))
+    (en : rebuild_env) (enu : unbox_env) (ap : apply_expr)
+    (D : list continuation) :
+  cinv C en enu ->
+  up_wraps_call F sol cannot_change code_deps unit_code_ids codes unboxed
+    changed my_closures up C ap
+  = true ->
+  (∀ z, z ∈ variables_in_apply ap -> fresh z) ->
+  ap_exn_continuation ap <> ff -> ap_exn_continuation ap <> ffu ->
+  dead_in D (live (Apply ap)) ->
+  rr MM CH CSf RCHf Wf REMf D (cc_rebuild en (Apply ap))
+    (u_rebuild enu (Apply ap)).
+Proof.
+  intros Hci Hcall Hz Hff Hffu HD. unfold up_wraps_call in Hcall.
+  destruct (ap_callee ap) as [f | | ] eqn:Hcallee; try discriminate Hcall.
+  destruct (code_id_actually_called F sol ap) as [id | ] eqn:Hcalled;
+    [ | discriminate Hcall ].
+  apply andb_true_iff in Hcall as [Hkc Hcall].
+  apply andb_true_iff in Hkc as [Hupid Hkc].
+  destruct (lookup id codes) as [md | ] eqn:Hmd; [ | discriminate Hcall ].
+  destruct (lookup id my_closures) as [mc | ] eqn:Hmc;
+    [ | discriminate Hcall ].
+  apply andb_true_iff in Hcall as [Hcall Hch].
+  apply andb_true_iff in Hcall as [Hcall Hextra].
+  apply andb_true_iff in Hcall as [Hcall Hnargs].
+  apply andb_true_iff in Hcall as [Hcall Hra].
+  apply andb_true_iff in Hcall as [Hcall Haa].
+  apply andb_true_iff in Hcall as [Hcall Hfu].
+  apply andb_true_iff in Hcall as [Hnr Hcl].
+  apply arity_eqb_eq in Haa, Hra. apply Nat.eqb_eq in Hnargs.
+  apply negb_true_iff in Hnr.
+  unfold variables_in_apply in Hz. rewrite Hcallee in Hz.
+  assert (Hfz : fresh f)
+    by (apply Hz, in_or_app; left; left; reflexivity).
+  assert (Hargz : ∀ z, z ∈ variables_in_simples (ap_args ap) -> fresh z)
+    by (intros z H; apply Hz, in_or_app; right; apply in_or_app; left;
+        exact H).
+  assert (Hfnu : unboxed_of_node unboxed (Node_variable f) = None)
+    by (destruct (fields_of unboxed f) eqn:E; [ discriminate Hfu | exact E ]).
+  destruct (code_pdescs sol cannot_change code_deps unit_code_ids unboxed id
+              md)
+    as [[pds rds] | ] eqn:Hpds; [ | discriminate Hch ].
+  destruct (code_change_u sol cannot_change code_deps unit_code_ids unboxed
+              id md)
+    as [ | pd rd] eqn:Hchange; [ discriminate Hch | ].
+  apply andb_true_iff in Hch as [Hch Hcont].
+  apply andb_true_iff in Hch as [Hch Hkinds].
+  apply andb_true_iff in Hch as [Hch Hrlen].
+  apply andb_true_iff in Hch as [Hch Hmcd].
+  apply andb_true_iff in Hch as [Hch Hrd].
+  apply andb_true_iff in Hch as [Hch Hplen].
+  apply andb_true_iff in Hch as [Hargs Hex].
+  apply Nat.eqb_eq in Hplen.
+  destruct (code_change_link id md pd rd Hchange Hrd)
+    as (cd & pd_cc & rd_cc & Hcd & Hcc & Hlink & ->).
+  unfold code_pdescs in Hpds. rewrite Hchange, Hcc in Hpds.
+  cbv beta iota in Hpds. injection Hpds as Hpds _. subst pds.
+  apply Nat.eqb_eq in Hrlen. rewrite length_map in Hrlen.
+  assert (Hlcc : length pd_cc = length (unarize (cm_params_arity md)))
+    by (rewrite <- (Forall2_length Hlink); exact Hplen).
+  assert (Hkept := up_arg_kept _ _ Hargs).
+  set (sh := flat_map URCP.pshape_of
+               (pdescs_of pd (map is_kept pd_cc)
+                  (unarize (cm_params_arity md)))).
+  set (ci := Code_info (CH mc) (length (cm_params_arity md)) (nr id) sh
+               (cm_params_arity
+                  (changed_code_metadata_u md (Decided Delete) pd
+                     (map Decided rd_cc)))).
+  assert (HCS : CSf id = Some ci).
+  { unfold CSf, up_shapes, up_arity. rewrite Hmd, Hmc, Hupid.
+    unfold code_pdescs. rewrite Hchange, Hcc. reflexivity. }
+  assert (Hcok : callee_ok MM CH ci (Var f)).
+  { unfold callee_ok. cbn [ci_my_closure ci].
+    apply repr_option_eqb_eq in Hcl. unfold changed_name in Hcl.
+    rewrite (CHf_var unboxed changed mc (my_closures_fresh id mc Hmc)),
+      <- Hcl.
+    destruct (changed_of_node changed (Node_variable f)) as [r | ] eqn:Hf.
+    - exists f. split; [ reflexivity | ].
+      rewrite (CHf_var unboxed changed f Hfz). exact Hf.
+    - cbn [plain_simple]. rewrite plain_variable_M', Hf, andb_true_r.
+      unfold plain_variable. rewrite Hfz. unfold Keyed.is_bound.
+      destruct (fields_of unboxed f) eqn:E; [ discriminate Hfu | ].
+      unfold fields_of in E. rewrite E. reflexivity. }
+  assert (Hxz : ∀ z, z ∈ variables_in_simples (exn_extra_simples ap) ->
+                     fresh z)
+    by (intros z H; apply Hz, in_or_app; right; apply in_or_app; right;
+        exact H).
+  destruct (extra_rebuilt C en enu ap Hci Hextra Hxz) as [Hxu Hxplain].
+  assert (Hnr_ap : apply_never_returns F sol code_deps codes ap = false)
+    by (unfold apply_never_returns; rewrite Hcalled, Hmd; exact Hnr).
+  assert (Hlive_k : ap_continuation ap ∉ D).
+  { intros Hin. apply (HD _ Hin). cbn [live_conts]. rewrite Hnr_ap.
+    left. reflexivity. }
+  assert (Hlive_e : ap_exn_continuation ap ∉ D).
+  { intros Hin. apply (HD _ Hin). cbn [live_conts].
+    destruct (apply_never_returns F sol code_deps codes ap);
+      [ left; reflexivity | right; left; reflexivity ]. }
+  unfold cc_rebuild, u_rebuild. cbn [rebuild_expr_cc rebuild_expr_u].
+  unfold rebuild_apply_cc, apply_calling_convention_change.
+  rewrite Hcalled. unfold get_calling_convention_change. rewrite Hmd, Hcc.
+  unfold rebuild_apply_u.
+  rewrite (simples_dead_kinds (ue_env enu) en _ (ci_kinds _ _ _ Hci)).
+  rewrite Hcallee.
+  replace (simple_is_dead sol (ue_env enu) (Var f))
+    with (simple_is_dead sol en (Var f))
+    by (cbn; unfold kind_of_variable; rewrite (ci_kinds _ _ _ Hci);
+        reflexivity).
+  destruct (simple_is_dead sol en (Var f)
+            || existsb (simple_is_dead sol en) (ap_args ap));
+    [ constructor | ].
+  rewrite Hxu.
+  unfold apply_change_u. rewrite Hcalled, Hmd, Hchange.
+  unfold apply_my_closure_u. rewrite Hcalled, Hmd.
+  destruct (my_closure_decision_u cannot_change code_deps unit_code_ids
+              unboxed id);
+    [ discriminate Hmcd | ].
+  unfold group_by_parameter.
+  set (sizes := map (@length flambda_kind)
+                  (unarize_per_parameter (ap_args_arity ap))).
+  assert (Hsum : list_sum sizes = length (unarize (cm_params_arity md)))
+    by (unfold sizes; rewrite URCP.list_sum_unarize, Haa; reflexivity).
+  destruct (up_args_groups (ue_env enu) sizes (ap_args ap) pd pd_cc
+              (unarize (cm_params_arity md)) Hargz Hlink Hnargs Hplen Hlcc
+              Hsum Hkept Hargs)
+    as (gu & Hgu & Hrel & Hk1 & Hk2).
+  rewrite Hgu. cbn beta iota. rewrite prepend_nil'.
+  assert (Hgroups :
+    map (fun '(args, decisions) =>
+           get_args_with_kinds sol (ue_env enu) decisions args)
+      (combine (group_by_sizes sizes (ap_args ap))
+         (group_by_sizes sizes pd_cc))
+    = map (fun '(args, decisions) =>
+             get_args_with_kinds sol en decisions args)
+        (combine (group_by_sizes sizes (ap_args ap))
+           (group_by_sizes sizes pd_cc))).
+  { apply map_ext. intros [args ds]. unfold get_args_with_kinds.
+    apply flat_map_ext. intros [a [k | ]]; [ | reflexivity ].
+    rewrite (rewrite_simple_kinds sol (ue_env enu) en a
+               (ci_kinds _ _ _ Hci)).
+    reflexivity. }
+  rewrite Hgroups in Hrel, Hk2.
+  set (groups := map (fun '(args, decisions) =>
+                        get_args_with_kinds sol en decisions args)
+                   (combine (group_by_sizes sizes (ap_args ap))
+                      (group_by_sizes sizes pd_cc))) in *.
+  cbn [unboxed_of]. rewrite Hfnu.
+  rewrite (arity_of_decisions_decided rd_cc).
+  set (ap' := {| ap_callee := Var f;
+                 ap_call_kind :=
+                   rewrite_call_kind F sol pdc unit_code_ids ap;
+                 ap_args := flat_map (map fst) groups;
+                 ap_continuation := ap_continuation ap;
+                 ap_exn_continuation := ap_exn_continuation ap;
+                 ap_exn_extra_args := rebuild_exn_extra_args sol en ap;
+                 ap_args_arity := arity_of_groups groups;
+                 ap_return_arity := arity_of_decisions rd_cc |}).
+  rewrite Hnr_ap.
+  set (ks := unarize (ap_return_arity ap)) in *.
+  assert (Hlen_ks : length rd_cc = length ks)
+    by (unfold ks; rewrite Hra, Hrlen; reflexivity).
+  assert (Hargs_frame :
+    args_frame MM ci ap' (flat_map (map fst) gu) (arity_of_groups gu)).
+  { unfold args_frame. cbn [ci_params ci]. unfold sh.
+    rewrite (up_shapes_unboxed _ Hkept Hex).
+    split; [ exact Hrel | split ].
+    + cbn [ci_params_arity ci changed_code_metadata_u cm_params_arity].
+      rewrite (URCP.arity_groups_eq gu _ Hk1).
+      unfold group_by_parameter, sizes. rewrite Haa. reflexivity.
+    + cbn [ap_args_arity ap' ci_params_arity ci changed_code_metadata_u
+           cm_params_arity].
+      rewrite URCP.unarize_arity_of_groups, URCP.unarize_grouped_u,
+        (decisions_kinds_groups _ pd Hplen).
+      exact Hk2. }
+  assert (Hnp : length (ap_args_arity ap') = ci_nparams ci).
+  { cbn [ap_args_arity ap' ci_nparams ci]. unfold arity_of_groups, groups.
+    rewrite !length_map, length_combine.
+    change (group_by_sizes sizes (ap_args ap))
+      with (group_by_parameter (ap_args_arity ap) (ap_args ap)).
+    change (group_by_sizes sizes pd_cc)
+      with (group_by_parameter (ap_args_arity ap) pd_cc).
+    rewrite !group_by_parameter_length', Nat.min_id, Haa. reflexivity. }
+  (* The decisions of the continuation of the call in the two rebuilds. *)
+  set (k := ap_continuation ap) in *.
+  set (dsu := match lookup k (ue_decisions enu) with
+              | Some ds => ds
+              | None => []
+              end).
+  set (n := length (combine rd_cc ks)).
+  set (L := map is_kept_decision dsu ++ repeat true n).
+  assert (Hdsu : forallb decided (normed dsu) = true
+                 ∧ kinds_kept (normed dsu) ks = true
+                 ∧ firstn n
+                     (match lookup k (env_conts en) with
+                      | Some mask => mask
+                      | None => []
+                      end ++ repeat true n)
+                   = firstn n L).
+  { unfold wraps_cont_ok in Hcont. unfold L, dsu.
+    destruct (lookup k C) as [[ds [ | ]] | ] eqn:HC;
+      [ | discriminate Hcont | ].
+    - destruct (ci_app _ _ _ Hci _ _ _ HC (or_introl eq_refl))
+        as ((dsu0 & Hd & Hn) & Hm & Hdec).
+      rewrite Hd, Hn. split; [ exact Hdec | split; [ exact Hcont | ] ].
+      rewrite <- (kept_decision_normed dsu0), Hn.
+      destruct Hm as [Hm | [Hm Hkeeps]]; rewrite Hm; [ reflexivity | ].
+      rewrite (keeps_kept_decision ds Hkeeps), <- repeat_app.
+      cbn [app]. rewrite !firstn_repeat_le by lia. reflexivity.
+    - destruct (ci_out _ _ _ Hci _ HC) as (Hd & Hm). rewrite Hd, Hm.
+      split; [ reflexivity | split; [ reflexivity | reflexivity ] ]. }
+  destruct Hdsu as (Hdec & Hkk & Hmask).
+  assert (Hagree : UW.kinds_agree rd_cc ks = true)
+    by (rewrite <- kinds_kept_agree; exact Hkinds).
+  assert (Hparams :
+    wrapper_params (freshen_decisions (combine (map Decided rd_cc) ks) ffu)
+    = combine
+        (names_from (length (kept_kinds (map fst (combine rd_cc ks)))) ffu)
+        (kept_kinds (map fst (combine rd_cc ks))))
+    by exact (UW.freshen_params rd_cc ks ffu Hagree).
+  assert (Hfst :
+    map fst
+      (wrapper_params (freshen_decisions (combine (map Decided rd_cc) ks)
+                         ffu))
+    = names_from (length (kept_kinds (map fst (combine rd_cc ks)))) ffu)
+    by (rewrite Hparams; apply UW.map_fst_combine';
+        apply UW.names_from_length).
+  assert (Hsnd :
+    map snd
+      (wrapper_params (freshen_decisions (combine (map Decided rd_cc) ks)
+                         ffu))
+    = kept_kinds (map fst (combine rd_cc ks))).
+  { rewrite Hparams. apply map_snd_combine.
+    apply UW.names_from_length. }
+  (* The two rebuilds, by the same test. *)
+  unfold make_apply_wrapper_cc, apply_decisions. cbv zeta.
+  cbn [ap_continuation ap'].
+  fold k. fold n. rewrite Hmask.
+  rewrite (UW.combine_firstn (combine rd_cc ks) L
+           : combine (firstn n L) _ = _).
+  unfold make_apply_wrapper_u. cbv zeta. cbn [andb].
+  cbn [ap_continuation ap']. fold k. fold dsu.
+  rewrite (wrapper_args_u_fixed rd_cc ks dsu ffu n Hdec Hkk
+             (Nat.le_refl _)).
+  fold L. rewrite Hfst.
+  rewrite (UW.args_are_params_wrapper (combine rd_cc ks) L ffu)
+    by (unfold L, n; rewrite length_app, repeat_length; lia).
+  destruct (forallb (fun '(keep, (d, _)) => Bool.eqb keep (is_kept d))
+              (combine L (combine rd_cc ks)))
+    eqn:Htest.
+  - (* Neither makes a wrapper. *)
+    apply (rr_call MM CH CSf RCHf Wf REMf D ap' id ci (flat_map (map fst) gu)
+             (arity_of_groups gu));
+      [ exact (rewrite_call_kind_c ap id Hcalled) | exact HCS | exact Hcok
+      | exact Hargs_frame | exact Hxplain | exact Hnp | exact Hlive_k
+      | exact Hlive_e ].
+  - (* Both make one. *)
+    rewrite (UW.wrapper_args_firstn (combine rd_cc ks) L ff
+             : wrapper_args ff (firstn n L) _ = _).
+    apply (rr_call_wraps MM CH CSf RCHf Wf REMf D ap' id ci
+             (flat_map (map fst) gu) (arity_of_groups gu) k);
+      try assumption.
+    + exact (conj (rewrite_call_kind_c ap id Hcalled)
+               (conj HCS (conj Hcok (conj Hargs_frame (conj Hxplain Hnp))))).
+    + intros He. exact (Hff (eq_sym He)).
+    + intros He. exact (Hffu (eq_sym He)).
+    + intros z Hz0. apply in_app_or in Hz0 as [Hz0 | Hz0].
+      * left. exact (names_from_ge _ _ _ Hz0).
+      * right. exact (names_from_ge _ _ _ Hz0).
+    + split.
+      { cbn [hm_params_kinds make_handler_metadata].
+        destruct types; cbn [hm_params_kinds]; exact Hsnd. }
+      split.
+      { intros S vs _ Hs. destruct types; exact Hs. }
+      intros vs cv wv hv Hb.
+      pose proof (CSP.bind_params_length _ _ _ _ Hb) as Hl.
+      rewrite UW.names_from_length in Hl.
+      destruct (CSP.bind_params_some
+                  (names_from (length (kept_kinds (map fst (combine rd_cc ks))))
+                     ffu)
+                  vs wv ltac:(rewrite UW.names_from_length; exact Hl))
+        as (hv' & Hb').
+      exists hv'. split; [ exact Hb' | ].
+      intros ws Hws.
+      rewrite (wrapper_args_rename (combine rd_cc ks) L ff ffu vs cv wv hv
+                 hv' Hb Hb').
+      exact Hws.
+Qed.
+
+(* A call of [repr_call_u]. *)
+(* The arguments of the wrapper of a call of code that keeps its calling
+   convention, in the second rebuild, are those of the first. *)
+Lemma wrapper_args_keeps (ks : list flambda_kind) :
+  ∀ (mask : list bool) (b : positive) (m : nat),
+    length ks <= m ->
+    wrapper_args b (mask ++ repeat true m) (combine (map Keep ks) ks)
+    = filter_kept mask (map Var (names_from (length ks) b)).
+Proof.
+  induction ks as [ | kind ks IH]; intros mask b m Hm.
+  - destruct mask, m; reflexivity.
+  - cbn [length] in Hm. destruct m as [ | m]; [ lia | ].
+    destruct mask as [ | keep mask].
+    + pose proof (IH [] (Pos.succ b) m ltac:(lia)) as H.
+      cbn [app] in H |- *.
+      cbn [repeat map combine length names_from wrapper_args filter_kept app].
+      rewrite H. reflexivity.
+    + cbn [app map combine length names_from wrapper_args filter_kept].
+      rewrite (IH mask (Pos.succ b) (S m) ltac:(lia)).
+      destruct keep; reflexivity.
+Qed.
+
+Lemma kept_kinds_keeps (ks : list flambda_kind) :
+  kept_kinds (map fst (combine (map Keep ks) ks)) = ks.
+Proof.
+  unfold kept_kinds. induction ks as [ | k ks IH]; [ reflexivity | ].
+  cbn [map combine fst flat_map app]. rewrite IH. reflexivity.
+Qed.
+
+Lemma keeps_test (ks : list flambda_kind) :
+  ∀ L : list bool,
+    forallb (fun '(keep, (d, _)) => Bool.eqb keep (is_kept d))
+      (combine L (combine (map Keep ks) ks))
+    = forallb (fun keep => keep) (firstn (length ks) L).
+Proof.
+  induction ks as [ | k ks IH]; intros [ | b L]; try reflexivity.
+  cbn [map combine length firstn forallb is_kept]. rewrite IH.
+  destruct b; reflexivity.
+Qed.
+
+Lemma forallb_repeat_true (n : nat) :
+  forallb (fun keep : bool => keep) (repeat true n) = true.
+Proof. induction n as [ | n IH]; [ reflexivity | exact IH ]. Qed.
+
+Lemma firstn_app_exact {A : Type} (l l' : list A) (n : nat) :
+  length l = n -> firstn n (l ++ l') = l.
+Proof.
+  intros <-. induction l as [ | a l IH]; [ reflexivity | ].
+  cbn [length app firstn]. rewrite IH. reflexivity.
+Qed.
+
+(* What the parameters of the wrapper of the first rebuild state, for the
+   mask of the decisions [dsu] of the continuation, holds where what
+   those of the second state, after the same decisions, does. *)
+Lemma wrapper_cont_subkinds (rw : node -> param_subkind -> param_subkind) :
+  ∀ (dsu : list decision) (params : list (node * param_subkind))
+    (S : static_env) (vs : list value),
+    length vs <= length dsu ->
+    values_of_subkinds S vs
+      (wrapper_subkinds rw (map is_kept_decision dsu) params)
+    = true ->
+    values_of_subkinds S vs (cont_kept_subkinds rw dsu params) = true.
+Proof.
+  induction dsu as [ | d dsu IH]; intros params S vs Hlen H.
+  - destruct vs as [ | v vs];
+      [ apply FlambdaSubkindProofs.values_of_subkinds_no_values
+      | cbn [length] in Hlen; lia ].
+  - destruct params as [ | [n ps] params]; [ reflexivity | ].
+    destruct vs as [ | v vs];
+      [ apply FlambdaSubkindProofs.values_of_subkinds_no_values | ].
+    cbn [length] in Hlen.
+    cbn [map wrapper_subkinds cont_kept_subkinds tl] in H |- *.
+    rewrite FlambdaSubkindProofs.values_of_subkinds_cons in H |- *.
+    apply andb_true_iff in H as [Hv Hrest].
+    apply andb_true_iff.
+    split; [ | exact (IH params S vs ltac:(lia) Hrest) ].
+    destruct d as [[k | ] | fields | kind];
+      cbn [is_kept_decision is_kept] in Hv |- *;
+      first [ exact Hv | apply FlambdaSubkindProofs.value_at_any_value ].
+Qed.
+
+Lemma wrapper_cont_stated (rw : node -> param_subkind -> param_subkind)
+    (dsu : list decision) (params : list (node * param_subkind))
+    (S : static_env) (vs : list value) :
+  length vs <= length dsu ->
+  values_of_subkinds S vs
+    (stated (wrapper_subkinds rw (map is_kept_decision dsu) params))
+  = true ->
+  values_of_subkinds S vs (stated (cont_kept_subkinds rw dsu params))
+  = true.
+Proof.
+  intros Hlen H. unfold stated in *.
+  destruct (subkinds_say_nothing (cont_kept_subkinds rw dsu params));
+    [ apply FlambdaSubkindProofs.values_of_subkinds_nil | ].
+  apply wrapper_cont_subkinds; [ exact Hlen | ].
+  destruct (subkinds_say_nothing
+              (wrapper_subkinds rw (map is_kept_decision dsu) params))
+    eqn:Hn; [ | exact H ].
+  apply FlambdaSubkindProofs.values_of_subkinds_nothing. exact Hn.
+Qed.
+
+(* A direct call of code that keeps its calling convention, which may
+   return through a wrapper of each rebuild ([keeps_wraps_call]): the two
+   rebuilds make one by the same test, the mask of the continuation; the
+   parameters of the second state, after the decisions of the
+   continuation, what those of the first state of the parameters that it
+   keeps, or nothing; bound to the same results, they give the
+   continuation the same values. *)
+Lemma keeps_wraps_rebuilt (C : finite_map (list decision * bool))
+    (en : rebuild_env) (enu : unbox_env) (ap : apply_expr)
+    (D : list continuation) :
+  cinv C en enu ->
+  keeps_wraps_call F sol cannot_change code_deps unit_code_ids codes unboxed
+    changed my_closures up C ap
+  = true ->
+  (∀ z, z ∈ variables_in_apply ap -> fresh z) ->
+  ap_exn_continuation ap <> ff -> ap_exn_continuation ap <> ffu ->
+  dead_in D (live (Apply ap)) ->
+  rr MM CH CSf RCHf Wf REMf D (cc_rebuild en (Apply ap))
+    (u_rebuild enu (Apply ap)).
+Proof.
+  intros Hci Hcall Hz Hff Hffu HD. unfold keeps_wraps_call in Hcall.
+  destruct (ap_callee ap) as [f | | ] eqn:Hcallee; try discriminate Hcall.
+  destruct (code_id_actually_called F sol ap) as [id | ] eqn:Hcalled;
+    [ | discriminate Hcall ].
+  apply andb_true_iff in Hcall as [Hkc Hcall].
+  apply andb_true_iff in Hkc as [Hnup Hkc].
+  apply negb_true_iff in Hnup.
+  destruct (lookup id codes) as [md | ] eqn:Hmd; [ | discriminate Hcall ].
+  destruct (lookup id my_closures) as [mc | ] eqn:Hmc;
+    [ | discriminate Hcall ].
+  apply andb_true_iff in Hcall as [Hcall Hch].
+  apply andb_true_iff in Hcall as [Hcall Hextra].
+  apply andb_true_iff in Hcall as [Hcall Hargs].
+  apply andb_true_iff in Hcall as [Hcall Hra].
+  apply andb_true_iff in Hcall as [Hcall Haa].
+  apply andb_true_iff in Hcall as [Hcall Hfu].
+  apply andb_true_iff in Hcall as [Hnr Hcl].
+  apply arity_eqb_eq in Haa, Hra.
+  unfold variables_in_apply in Hz. rewrite Hcallee in Hz.
+  assert (Hfz : fresh f)
+    by (apply Hz, in_or_app; left; left; reflexivity).
+  assert (Hargz : ∀ z, z ∈ variables_in_simples (ap_args ap) -> fresh z)
+    by (intros z H; apply Hz, in_or_app; right; apply in_or_app; left;
+        exact H).
+  assert (Hstrong := plain_cs_strong (ap_args ap) Hargs Hargz).
+  assert (Hplain := plain_cs_M' (ap_args ap) Hargs Hargz).
+  assert (Hfnu : unboxed_of_node unboxed (Node_variable f) = None)
+    by (destruct (fields_of unboxed f) eqn:E; [ discriminate Hfu | exact E ]).
+  set (ci := Code_info (CH mc) (length (cm_params_arity md)) (nr id) [] []).
+  assert (HCS : CSf id = Some ci)
+    by (unfold CSf; rewrite Hmd, Hmc, Hnup; reflexivity).
+  assert (Hcok : callee_ok MM CH ci (Var f)).
+  { unfold callee_ok. cbn [ci_my_closure ci].
+    apply repr_option_eqb_eq in Hcl. unfold changed_name in Hcl.
+    rewrite (CHf_var unboxed changed mc (my_closures_fresh id mc Hmc)),
+      <- Hcl.
+    destruct (changed_of_node changed (Node_variable f)) as [r | ] eqn:Hf.
+    - exists f. split; [ reflexivity | ].
+      rewrite (CHf_var unboxed changed f Hfz). exact Hf.
+    - cbn [plain_simple]. rewrite plain_variable_M', Hf, andb_true_r.
+      unfold plain_variable. rewrite Hfz. unfold Keyed.is_bound.
+      destruct (fields_of unboxed f) eqn:E; [ discriminate Hfu | ].
+      unfold fields_of in E. rewrite E. reflexivity. }
+  assert (Hxz : ∀ z, z ∈ variables_in_simples (exn_extra_simples ap) ->
+                     fresh z)
+    by (intros z H; apply Hz, in_or_app; right; apply in_or_app; right;
+        exact H).
+  destruct (extra_rebuilt C en enu ap Hci Hextra Hxz) as [Hxu Hxplain].
+  assert (Hnr_ap : apply_never_returns F sol code_deps codes ap = false).
+  { unfold apply_never_returns. rewrite Hcalled, Hmd.
+    apply negb_true_iff in Hnr. exact Hnr. }
+  assert (Hlive_k : ap_continuation ap ∉ D).
+  { intros Hin. apply (HD _ Hin). cbn [live_conts]. rewrite Hnr_ap.
+    left. reflexivity. }
+  assert (Hlive_e : ap_exn_continuation ap ∉ D).
+  { intros Hin. apply (HD _ Hin). cbn [live_conts]. rewrite Hnr_ap.
+    right. left. reflexivity. }
+  destruct (code_change_u sol cannot_change code_deps unit_code_ids unboxed id
+              md)
+    as [ | pd rd] eqn:Hchange; [ | discriminate Hch ].
+  apply andb_true_iff in Hch as [Hch Hlen].
+  apply andb_true_iff in Hch as [Hkept Hcont].
+  assert (Hncc : code_calling_convention_change sol cannot_change
+                   code_deps unit_code_ids id md
+                 = Not_changing_calling_convention).
+  { unfold code_change_u in Hchange.
+    unfold code_calling_convention_change.
+    destruct (cannot_change_calling_convention cannot_change unit_code_ids
+                id);
+      [ reflexivity | ].
+    destruct (lookup id code_deps); [ discriminate Hchange | reflexivity ].
+    }
+  unfold kept_args_ok in Hkept.
+  destruct (kept_code_mask F sol code_deps codes ap) as [mask_u | ]
+    eqn:Hmu; [ | discriminate Hkept ].
+  unfold masked_args_ok in Hkept.
+  apply andb_true_iff in Hkept as [Hmeq _].
+  apply FlambdaReaperUnboxingRefinesCallsProofs.forallb2_eqb_eq in Hmeq.
+  unfold cc_rebuild, u_rebuild. cbn [rebuild_expr_cc rebuild_expr_u].
+  unfold rebuild_apply_cc, apply_calling_convention_change.
+  rewrite Hcalled. unfold get_calling_convention_change.
+  rewrite Hmd, Hncc.
+  unfold rebuild_apply, rebuild_apply_u.
+  rewrite (simples_dead_kinds (ue_env enu) en _ (ci_kinds _ _ _ Hci)).
+  rewrite Hcallee.
+  replace (simple_is_dead sol (ue_env enu) (Var f))
+    with (simple_is_dead sol en (Var f))
+    by (cbn; unfold kind_of_variable; rewrite (ci_kinds _ _ _ Hci);
+        reflexivity).
+  destruct (simple_is_dead sol en (Var f)
+            || existsb (simple_is_dead sol en) (ap_args ap));
+    [ constructor | ].
+  rewrite Hxu.
+  unfold apply_change_u. rewrite Hcalled, Hmd, Hchange.
+  cbn [unboxed_of]. rewrite Hfnu.
+  unfold kept_arguments_u. cbn beta iota. rewrite Hmu. cbn beta iota.
+  unfold rebuild_arguments. rewrite Hcallee.
+  cbn [node_of_simple].
+  assert (Hmask : mask_u
+                  = match ap_call_kind ap with
+                    | Direct _ | Indirect_known_arity _ =>
+                      arguments_used_by_known_arity_call F sol
+                        (Node_variable f) (ap_args ap)
+                    | Indirect_unknown_arity =>
+                      arguments_used_by_unknown_arity_call F sol
+                        (Node_variable f) (ap_args_arity ap)
+                    end).
+  { destruct (ap_call_kind ap); try exact (eq_sym Hmeq).
+    discriminate Hkc. }
+  rewrite <- Hmask.
+  rewrite (FlambdaReaperUnboxingRefinesCallsProofs.mask_arguments_kinds
+             (ue_env enu) en (ap_args ap) (ci_kinds _ _ _ Hci)).
+  set (ap1 := {| ap_callee := Var f;
+                 ap_call_kind :=
+                   rewrite_call_kind F sol pdc unit_code_ids ap;
+                 ap_args := mask_arguments en mask_u (ap_args ap);
+                 ap_continuation := ap_continuation ap;
+                 ap_exn_continuation := ap_exn_continuation ap;
+                 ap_exn_extra_args := rebuild_exn_extra_args sol en ap;
+                 ap_args_arity := ap_args_arity ap;
+                 ap_return_arity := ap_return_arity ap |}).
+  assert (Hok : call_ok_c MM CH CSf ap1 id ci).
+  { apply call_ok_c_plain; [ reflexivity | ].
+    split; [ exact (rewrite_call_kind_c ap id Hcalled) | ].
+    split; [ exact HCS | ].
+    split; [ exact Hcok | ].
+    split; [ exact (mask_arguments_plain en _ Hplain mask_u) | ].
+    split; [ exact Hxplain | ].
+    cbn [ap_args_arity ap1 ci_nparams ci]. rewrite Haa. reflexivity. }
+  rewrite Hnr_ap.
+  rewrite <- combine_keep.
+  (* The decisions of the continuation of the call in the two rebuilds. *)
+  set (k := ap_continuation ap) in *.
+  set (ks := unarize (ap_return_arity ap)) in *.
+  set (dsu := match lookup k (ue_decisions enu) with
+              | Some ds => ds
+              | None => []
+              end).
+  set (n := length ks).
+  set (L := map is_kept_decision dsu ++ repeat true n).
+  assert (Hdsu :
+    forallb decided (normed dsu) = true ∧ kinds_kept (normed dsu) ks = true
+    ∧ ((lookup k (env_conts en) = Some (map is_kept_decision dsu)
+        ∧ length dsu = n)
+       ∨ (lookup k (env_conts en) = None ∧ firstn n L = repeat true n))).
+  { unfold wraps_cont_ok in Hcont. unfold L, dsu.
+    destruct (lookup k C) as [[ds [ | ]] | ] eqn:HC;
+      [ | discriminate Hcont | ].
+    - destruct (ci_app _ _ _ Hci _ _ _ HC (or_introl eq_refl))
+        as ((dsu0 & Hd & Hn) & Hm & Hdec).
+      rewrite Hd. cbv beta iota. rewrite Hn.
+      split; [ exact Hdec | split; [ exact Hcont | ] ].
+      apply Nat.eqb_eq in Hlen.
+      assert (Hl0 : length dsu0 = n)
+        by (unfold n; rewrite <- Hlen, <- Hn; unfold normed;
+            rewrite length_map; reflexivity).
+      destruct Hm as [Hm | [Hm Hkeeps]].
+      + left. rewrite Hm, <- Hn, kept_decision_normed.
+        split; [ reflexivity | exact Hl0 ].
+      + right. split; [ exact Hm | ].
+        rewrite (firstn_app_exact _ _ n)
+          by (rewrite length_map; exact Hl0).
+        rewrite <- (kept_decision_normed dsu0), Hn,
+          (keeps_kept_decision ds Hkeeps), <- Hn.
+        unfold normed. rewrite length_map, Hl0. reflexivity.
+    - destruct (ci_out _ _ _ Hci _ HC) as (Hd & Hm). rewrite Hd, Hm.
+      cbv beta iota.
+      split; [ reflexivity | split; [ reflexivity | ] ].
+      right. split; [ reflexivity | ].
+      cbn [map app]. apply firstn_repeat_le. lia. }
+  destruct Hdsu as (Hdec & Hkk & Hfirst).
+  assert (Hfdl : length (combine (map Keep ks) ks) = n)
+    by (unfold n; rewrite length_combine, length_map, Nat.min_id;
+        reflexivity).
+  assert (Hagree : UW.kinds_agree (map Keep ks) ks = true)
+    by exact (UW.kinds_agree_keep ks).
+  set (kk := kept_kinds (map fst (combine (map Keep ks) ks))).
+  assert (Hkk' : kk = ks) by exact (kept_kinds_keeps ks).
+  assert (Hparams :
+    wrapper_params
+      (freshen_decisions (combine (map Decided (map Keep ks)) ks) ffu)
+    = combine (names_from (length kk) ffu) kk)
+    by exact (UW.freshen_params (map Keep ks) ks ffu Hagree).
+  assert (Hfst :
+    map fst
+      (wrapper_params
+         (freshen_decisions (combine (map Decided (map Keep ks)) ks) ffu))
+    = names_from (length kk) ffu)
+    by (rewrite Hparams; apply UW.map_fst_combine';
+        apply UW.names_from_length).
+  assert (Hsnd :
+    map snd
+      (wrapper_params
+         (freshen_decisions (combine (map Decided (map Keep ks)) ks) ffu))
+    = ks)
+    by (rewrite Hparams, <- Hkk'; apply map_snd_combine;
+        apply UW.names_from_length).
+  (* The second rebuild. *)
+  unfold make_apply_wrapper_u. cbv zeta. cbn [andb].
+  cbn [ap_continuation ap1]. fold k. fold dsu.
+  rewrite (wrapper_args_u_fixed (map Keep ks) ks dsu ffu n Hdec Hkk
+             (Nat.eq_le_incl _ _ Hfdl)).
+  fold L. cbv beta iota. rewrite Hfst.
+  pose proof (UW.args_are_params_wrapper (combine (map Keep ks) ks) L ffu
+                ltac:(rewrite Hfdl; unfold L; rewrite length_app,
+                        repeat_length; lia))
+    as Hap.
+  fold kk in Hap. rewrite Hap.
+  rewrite keeps_test. fold n.
+  (* The first rebuild. *)
+  unfold make_apply_wrapper. cbv zeta.
+  cbn [ap_continuation ap_return_arity ap1].
+  fold k. fold ks.
+  destruct Hfirst as [[Hm Hl] | [Hm Htrue]].
+  2: { (* Neither makes a wrapper. *)
+    rewrite Hm, Htrue, forallb_repeat_true. cbv beta iota.
+    apply (rr_call_plain MM CH CSf RCHf Wf REMf D ap1 id ci Hok);
+      assumption. }
+  rewrite Hm.
+  assert (HL : firstn n L = map is_kept_decision dsu)
+    by (unfold L; apply firstn_app_exact; rewrite length_map; exact Hl).
+  rewrite HL.
+  destruct (forallb (fun keep : bool => keep) (map is_kept_decision dsu))
+    eqn:Htest.
+  { (* Neither makes a wrapper. *)
+    apply (rr_call_plain MM CH CSf RCHf Wf REMf D ap1 id ci Hok);
+      assumption. }
+  (* Both make one. *)
+  pose proof (call_ok_c_u _ _ _ _ _ _ Hok) as Hoku.
+  pose proof (rr_call_wraps MM CH CSf RCHf Wf REMf D ap1 id ci (ap_args ap1)
+                (ap_args_arity ap1) k)
+    as Hw.
+  rewrite with_args_same in Hw.
+  apply Hw; try assumption.
+  - intros He. exact (Hff (eq_sym He)).
+  - intros He. exact (Hffu (eq_sym He)).
+  - intros z Hz0. apply in_app_or in Hz0 as [Hz0 | Hz0].
+    + left. exact (names_from_ge _ _ _ Hz0).
+    + right. exact (names_from_ge _ _ _ Hz0).
+  - split.
+    { rewrite wrapper_metadata_kinds.
+      destruct types; cbn [hm_params_kinds make_handler_metadata];
+        exact Hsnd. }
+    split.
+    { intros S vs Hke Hs. rewrite wrapper_metadata_kinds in Hke.
+      apply kinds_eqb_eq in Hke.
+      assert (Hvl : length vs <= length dsu)
+        by (rewrite <- (length_map kind_of_value vs), Hke, Hl; unfold n;
+            lia).
+      destruct types as [t | ]; [ | exact Hs ].
+      cbn [hm_params_subkinds wrapper_metadata] in Hs |- *.
+      exact (wrapper_cont_stated (st_rewrite t) dsu
+               (cont_params_of (Some t) k) S vs Hvl Hs). }
+    intros vs cv wv hv Hb.
+    pose proof (CSP.bind_params_length _ _ _ _ Hb) as Hvl.
+    rewrite UW.names_from_length in Hvl.
+    destruct (CSP.bind_params_some (names_from (length kk) ffu) vs wv
+                ltac:(rewrite UW.names_from_length, Hkk'; exact Hvl))
+      as (hv' & Hb').
+    exists hv'. split; [ exact Hb' | ].
+    intros ws Hws.
+    rewrite <- (wrapper_args_keeps ks (map is_kept_decision dsu) ff n
+                  (Nat.le_refl _)) in Hws.
+    rewrite <- (UW.wrapper_args_firstn (combine (map Keep ks) ks)) in Hws.
+    rewrite Hfdl, (firstn_app_exact _ _ n) in Hws
+      by (rewrite length_map; exact Hl).
+    rewrite <- HL, <- Hfdl, (UW.wrapper_args_firstn _ L ff) in Hws.
+    pose proof (wrapper_args_rename (combine (map Keep ks) ks) L ff ffu vs
+                  cv wv hv hv')
+      as Hren.
+    fold kk in Hren. rewrite Hkk' in Hren. rewrite Hkk' in Hb'.
+    rewrite (Hren Hb Hb'). exact Hws.
+Qed.
+
+Lemma call_rebuilt_u (C : finite_map (list decision * bool))
+    (en : rebuild_env) (enu : unbox_env) (ap : apply_expr)
+    (D : list continuation) :
+  cinv C en enu ->
+  repr_call_u F sol cannot_change code_deps unit_code_ids codes unboxed
+    changed my_closures nr reach rem up C ap
+  = true ->
+  (∀ z, z ∈ variables_in_apply ap -> fresh z) ->
+  ap_exn_continuation ap <> ff -> ap_exn_continuation ap <> ffu ->
+  dead_in D (live (Apply ap)) ->
+  rr MM CH CSf RCHf Wf REMf D (cc_rebuild en (Apply ap))
+    (u_rebuild enu (Apply ap)).
+Proof.
+  intros Hci Hcall Hz Hff Hffu HD. unfold repr_call_u in Hcall.
+  apply orb_true_iff in Hcall as [Hcall | Hcall];
+    [ apply orb_true_iff in Hcall as [Hcall | Hcall] | ].
+  - exact (call_rebuilt_p C en enu ap D Hci Hcall Hz Hff Hffu HD).
+  - exact (up_wraps_rebuilt C en enu ap D Hci Hcall Hz Hff Hffu HD).
+  - exact (keeps_wraps_rebuilt C en enu ap D Hci Hcall Hz Hff Hffu HD).
+Qed.
+
+(* The calls of the fragment are rebuilt into related calls. *)
+Hypothesis callp_rebuilt : ∀ (C : finite_map (list decision * bool))
+    (en : rebuild_env) (enu : unbox_env) (ap : apply_expr)
+    (D : list continuation),
+  cinv C en enu -> callp C ap = true ->
+  (∀ z, z ∈ variables_in_apply ap -> fresh z) ->
+  ap_exn_continuation ap <> ff -> ap_exn_continuation ap <> ffu ->
+  dead_in D (live (Apply ap)) ->
+  rr MM CH CSf RCHf Wf REMf D (cc_rebuild en (Apply ap))
+    (u_rebuild enu (Apply ap)).
+
+
 
 (* ------------------------------------------------------------------------ *)
 (* Sets whose representation changes                                        *)
@@ -3997,8 +4752,8 @@ Qed.
 Lemma up_code_rebuilt (id : code_id) (c : code) :
   up id = true ->
   rebuild_ok (code_body c) ->
-  repr_code_p F sol cannot_change code_deps unit_code_ids codes unboxed
-    changed my_closures nr reach rem up id c
+  repr_code_g F sol cannot_change code_deps unit_code_ids codes unboxed
+    changed my_closures nr up callp id c
   = true ->
   (∀ z, z ∈ variables_in_code c -> fresh z) ->
   conts_ok (continuations_in_code c) ->
@@ -4024,7 +4779,7 @@ Lemma up_code_rebuilt (id : code_id) (c : code) :
 Proof.
   intros Hupid IH Hrepr Hnames Hconts Hedges.
   destruct c as [params mc ret exn md body].
-  cbn [repr_code_p] in Hrepr. unfold code_params_p in Hrepr.
+  cbn [repr_code_g] in Hrepr. unfold code_params_p in Hrepr.
   rewrite Hupid in Hrepr. cbv beta iota in Hrepr.
   apply andb_true_iff in Hrepr as [Hrepr Hlive].
   apply andb_true_iff in Hrepr as [Hrepr Hchange].
@@ -4244,8 +4999,8 @@ Qed.
 
 Lemma code_rebuilt (id : code_id) (c : code) :
   rebuild_ok (code_body c) ->
-  repr_code_p F sol cannot_change code_deps unit_code_ids codes unboxed
-    changed my_closures nr reach rem up id c
+  repr_code_g F sol cannot_change code_deps unit_code_ids codes unboxed
+    changed my_closures nr up callp id c
   = true ->
   (∀ z, z ∈ variables_in_code c -> fresh z) ->
   conts_ok (continuations_in_code c) ->
@@ -4273,7 +5028,7 @@ Proof.
   destruct (up id) eqn:Hupid;
     [ exact (up_code_rebuilt id c Hupid IH Hrepr Hnames Hconts Hedges) | ].
   destruct c as [params mc ret exn md body].
-  cbn [repr_code_p] in Hrepr. unfold code_params_p in Hrepr.
+  cbn [repr_code_g] in Hrepr. unfold code_params_p in Hrepr.
   rewrite Hupid in Hrepr. cbv beta iota in Hrepr.
   apply andb_true_iff in Hrepr as [Hrepr Hlive].
   apply andb_true_iff in Hrepr as [Hrepr Hchange].
@@ -4516,8 +5271,8 @@ Lemma bindings_rebuilt (C : finite_map (list decision * bool))
   (∀ id c, Bind_code id c ∈ bindings -> rebuild_ok (code_body c)) ->
   cinv C en enu ->
   forallb
-    (repr_binding_p F sol cannot_change code_deps unit_code_ids codes unboxed
-       changed my_closures nr reach rem up)
+    (repr_binding_g F sol cannot_change code_deps unit_code_ids codes unboxed
+       changed my_closures nr up callp)
     bindings
   = true ->
   (∀ z, z ∈ flat_map variables_in_binding bindings -> fresh z) ->
@@ -4560,7 +5315,7 @@ Proof.
     + apply rr_bindings_deleted. constructor.
   - cbn [rebuild_binding_cc rebuild_binding_u].
     apply rr_bindings_deleted. constructor.
-  - destruct const as [ | | tag fields | | | ]; cbn [repr_binding_p] in Hb;
+  - destruct const as [ | | tag fields | | | ]; cbn [repr_binding_g] in Hb;
       try discriminate Hb.
     cbn [rebuild_binding_cc rebuild_binding_u static_set_repr].
     destruct (static_const_is_used sol s (Static_const_block tag fields));
@@ -4784,7 +5539,7 @@ Lemma let_rebuilt (C : finite_map (list decision * bool)) (en : rebuild_env)
     (u_rebuild enu (Let x kind d body)).
 Proof.
   intros Hci Hrepr Hnames Hedges D IHrr.
-  cbn [repr_expr_p] in Hrepr.
+  cbn [repr_expr_g] in Hrepr.
   apply andb_true_iff in Hrepr as [Hrepr _].
   apply andb_true_iff in Hrepr as [Hkind Hbind].
   destruct Hedges as [Hnamed_edges _].
@@ -5121,8 +5876,8 @@ Lemma rebuild_rr :
          (C : finite_map (list decision * bool)) (ctx : option code_id)
          (ce : finite_map (list node)) (is_exn : bool),
          cinv C en enu ->
-         repr_handler_p F sol cannot_change code_deps unit_code_ids codes
-           unboxed changed my_closures nr reach rem up (env_kinds en) C
+         repr_handler_g F sol cannot_change code_deps unit_code_ids codes
+           unboxed changed my_closures nr up callp (env_kinds en) C
            (handler_decisions true sol unboxed is_exn h) h
          = true ->
          names_ok_h h ->
@@ -5151,7 +5906,7 @@ Proof.
       HD.
     apply (let_rebuilt C en enu ctx ce x kind d body Hci Hrepr Hnames Hedges
              D).
-    cbn [repr_expr_p] in Hrepr. apply andb_true_iff in Hrepr as [_ Hbody].
+    cbn [repr_expr_g] in Hrepr. apply andb_true_iff in Hrepr as [_ Hbody].
     apply (IH (bind_variables en [(x, kind)]) (ubind_variables enu [(x, kind)])
              C ctx ce (cinv_bind C en enu _ Hci) Hbody).
     + intros z Hz. apply Hnames. right. apply in_or_app. right. exact Hz.
@@ -5161,7 +5916,7 @@ Proof.
   - (* Let_static *)
     intros bindings body IHcode IH en enu C ctx ce Hci Hrepr Hnames Hedges
       Hconts D HD.
-    cbn [repr_expr_p] in Hrepr. apply andb_true_iff in Hrepr as [Hbs Hbody].
+    cbn [repr_expr_g] in Hrepr. apply andb_true_iff in Hrepr as [Hbs Hbody].
     destruct Hedges as [Hb_edges Hbody_edges].
     unfold names_ok in Hnames. cbn [variables_of] in Hnames.
     cbn [continuations_of] in Hconts. cbn [live_conts] in HD.
@@ -5182,7 +5937,7 @@ Proof.
   - (* Let_cont_non_recursive *)
     intros k h body IHh IH en enu C ctx ce Hci Hrepr Hnames Hedges Hconts D
       HD.
-    cbn [repr_expr_p] in Hrepr. cbv zeta in Hrepr.
+    cbn [repr_expr_g] in Hrepr. cbv zeta in Hrepr.
     cbn [continuations_of] in Hconts. cbn [live_conts] in HD.
     apply andb_true_iff in Hrepr as [Hh Hbody].
     destruct Hedges as [Hh_edges Hbody_edges].
@@ -5191,7 +5946,7 @@ Proof.
     set (ds := handler_decisions true sol unboxed is_exn h) in *.
     assert (Hfacts : map is_kept_decision ds = handler_mask sol is_exn h
                      ∧ forallb decided (normed ds) = true).
-    { unfold ds. destruct h as [params md hb]. cbn [repr_handler_p] in Hh.
+    { unfold ds. destruct h as [params md hb]. cbn [repr_handler_g] in Hh.
       apply andb_true_iff in Hh as [Hh _].
       apply andb_true_iff in Hh as [Hh _].
       apply andb_true_iff in Hh as [Hh Hdec].
@@ -5260,7 +6015,7 @@ Proof.
   - (* Let_cont_recursive *)
     intros handlers body IHh IH en enu C ctx ce Hci Hrepr Hnames Hedges
       Hconts Dd HDd.
-    cbn [repr_expr_p] in Hrepr. cbv zeta in Hrepr.
+    cbn [repr_expr_g] in Hrepr. cbv zeta in Hrepr.
     cbn [continuations_of] in Hconts. cbn [live_conts] in HDd.
     set (D' := without (map fst handlers) Dd).
     assert (Hcb : conts_ok (continuations_of body))
@@ -5299,7 +6054,7 @@ Proof.
                   (normed (handler_decisions true sol unboxed false h))
                 = true).
     { intros k [params md hb] Hin. specialize (Hhs _ Hin).
-      cbn beta iota in Hhs. cbn [repr_handler_p] in Hhs.
+      cbn beta iota in Hhs. cbn [repr_handler_g] in Hhs.
       apply andb_true_iff in Hhs as [Hh _].
       apply andb_true_iff in Hh as [Hh _].
       apply andb_true_iff in Hh as [Hh Hdec].
@@ -5373,7 +6128,7 @@ Proof.
   - (* Apply *)
     intros ap en enu C ctx ce Hci Hrepr Hnames _ Hconts D HD.
     cbn [continuations_of continuations_in_apply] in Hconts.
-    exact (call_rebuilt_p C en enu ap D Hci Hrepr Hnames
+    exact (callp_rebuilt C en enu ap D Hci Hrepr Hnames
              (proj1 (Hconts _ (or_intror (or_introl eq_refl))))
              (proj2 (Hconts _ (or_intror (or_introl eq_refl)))) HD).
   - (* Apply_cont *)
@@ -5382,7 +6137,7 @@ Proof.
     exact (apply_cont_rebuilt C en enu ac D Hci Hrepr Hnames HD).
   - (* Switch *)
     intros scrutinee arms en enu C ctx ce Hci Hrepr Hnames _ _ D HD.
-    cbn [repr_expr_p] in Hrepr. apply andb_true_iff in Hrepr as [Hs Harms].
+    cbn [repr_expr_g] in Hrepr. apply andb_true_iff in Hrepr as [Hs Harms].
     unfold cc_rebuild, u_rebuild. cbn [rebuild_expr_cc rebuild_expr_u].
     exact (switch_rebuilt C en enu scrutinee arms Hci Hs Harms Hnames D HD).
   - (* Invalid *)
@@ -5390,7 +6145,7 @@ Proof.
   - (* Handler *)
     intros params md handler IH en enu C ctx ce is_exn Hci Hrepr Hnames
       Hedges Hconts D HD dc.
-    cbn [repr_handler_p] in Hrepr.
+    cbn [repr_handler_g] in Hrepr.
     apply andb_true_iff in Hrepr as [Hrepr Hbody].
     apply andb_true_iff in Hrepr as [Hrepr Hps].
     apply andb_true_iff in Hrepr as [Hrepr Hdec].
@@ -6074,6 +6829,104 @@ Proof.
     exact (IH _ _ Hb).
 Qed.
 
+(* The fragment of FlambdaReaperUnboxingRefinesClosuresParamsSpec.v is
+   [repr_expr_g] with its calls, within that with more calls. *)
+Variable up : code_id -> bool.
+Variable callp : finite_map (list decision * bool) -> apply_expr -> bool.
+Hypothesis callp_wider : ∀ (C : finite_map (list decision * bool))
+    (ap : apply_expr),
+  repr_call_p F sol cannot_change code_deps unit_code_ids codes unboxed
+    changed my_closures nr reach rem up C ap
+  = true ->
+  callp C ap = true.
+
+Abbreviation up_expr kinds C e :=
+  (repr_expr_p F sol cannot_change code_deps unit_code_ids codes unboxed
+     changed my_closures nr reach rem up kinds C e).
+Abbreviation g_expr kinds C e :=
+  (repr_expr_g F sol cannot_change code_deps unit_code_ids codes unboxed
+     changed my_closures nr up callp kinds C e).
+
+Lemma code_within_g (id : code_id) (c : code) :
+  (∀ kinds C, up_expr kinds C (code_body c) = true ->
+     g_expr kinds C (code_body c) = true) ->
+  repr_code_p F sol cannot_change code_deps unit_code_ids codes unboxed
+    changed my_closures nr reach rem up id c
+  = true ->
+  repr_code_g F sol cannot_change code_deps unit_code_ids codes unboxed
+    changed my_closures nr up callp id c
+  = true.
+Proof.
+  intros IH H. destruct c as [params mc ret exn md body].
+  cbn [repr_code_p repr_code_g code_body] in *.
+  apply andb_true_iff in H as [H Hlive]. rewrite Hlive, andb_true_r.
+  apply andb_true_iff in H as [Hpre Hch]. rewrite Hpre. cbn [andb].
+  destruct (code_change_u sol cannot_change code_deps unit_code_ids unboxed
+              id md).
+  - destruct (lookup id code_deps) as [cd | ];
+      [ | rewrite andb_false_r in Hch; discriminate Hch ].
+    cbv zeta in *.
+    apply andb_true_iff in Hch as [Htup Hch]. rewrite Htup. cbn [andb].
+    apply andb_true_iff in Hch as [Hdec Hbody]. rewrite Hdec. cbn [andb].
+    exact (IH _ _ Hbody).
+  - apply andb_true_iff in Hch as [Hch Hbody]. rewrite Hch. cbn [andb].
+    exact (IH _ _ Hbody).
+Qed.
+
+Lemma p_within_g :
+  (∀ e : expr, ∀ kinds C, up_expr kinds C e = true -> g_expr kinds C e = true)
+  ∧ (∀ h : continuation_handler, ∀ kinds C ds,
+       repr_handler_p F sol cannot_change code_deps unit_code_ids codes
+         unboxed changed my_closures nr reach rem up kinds C ds h
+       = true ->
+       repr_handler_g F sol cannot_change code_deps unit_code_ids codes
+         unboxed changed my_closures nr up callp kinds C ds h
+       = true).
+Proof.
+  apply FlambdaReaperFlowProofs.expr_handler_ind.
+  - (* Let *)
+    intros x kind d body IH kinds C H.
+    cbn [repr_expr_p repr_expr_g] in *.
+    apply andb_true_iff in H as [Hh Hb].
+    rewrite Hh, (IH _ _ Hb). reflexivity.
+  - (* Let_static *)
+    intros bindings body IHcode IH kinds C H.
+    cbn [repr_expr_p repr_expr_g] in *.
+    apply andb_true_iff in H as [Hbs Hb].
+    rewrite (IH _ _ Hb), andb_true_r.
+    rewrite forallb_forall in Hbs |- *. intros b Hin.
+    specialize (Hbs b Hin).
+    destruct b as [id c | id | s const];
+      cbn [repr_binding_p repr_binding_g] in *; [ | reflexivity | exact Hbs ].
+    exact (code_within_g id c (IHcode id c Hin) Hbs).
+  - (* Let_cont_non_recursive *)
+    intros k h body IHh IH kinds C H.
+    cbn [repr_expr_p repr_expr_g] in *. cbv zeta in *.
+    apply andb_true_iff in H as [Hh Hb].
+    apply andb_true_iff. split; [ exact (IHh _ _ _ Hh) | exact (IH _ _ Hb) ].
+  - (* Let_cont_recursive *)
+    intros handlers body IHh IH kinds C H.
+    cbn [repr_expr_p repr_expr_g] in *. cbv zeta in *.
+    apply andb_true_iff in H as [Hhs Hb].
+    rewrite (IH _ _ Hb), andb_true_r.
+    rewrite forallb_forall in Hhs |- *. intros [k h] Hin.
+    exact (IHh k h Hin _ _ _ (Hhs _ Hin)).
+  - (* Apply *)
+    intros ap kinds C H. cbn [repr_expr_p repr_expr_g] in *.
+    exact (callp_wider C ap H).
+  - (* Apply_cont *)
+    intros ac kinds C H. exact H.
+  - (* Switch *)
+    intros scrutinee arms kinds C H. exact H.
+  - (* Invalid *)
+    intros kinds C _. reflexivity.
+  - (* Handler *)
+    intros params md handler IH kinds C ds H.
+    cbn [repr_handler_p repr_handler_g] in *.
+    apply andb_true_iff in H as [H Hb]. rewrite H. cbn [andb].
+    exact (IH _ _ Hb).
+Qed.
+
 End Within.
 
 (* The unit of the fragment of FlambdaReaperUnboxingRefinesClosuresSpec.v is
@@ -6180,12 +7033,35 @@ Proof.
   exact (proj1 (o_within_p _ _ _ _ _ _ _ _ _ _ reach rem) e [] [] H).
 Qed.
 
-(* The two rebuilt units of the fragment, for any rewriting of what the
-   parameters kept state, are related by [rr], with the flow of the run of
-   the first as [reach] says, its unboxed names those of the unit and its
-   changed names those of the changes of representation of the unit: the
-   proof of the statement below up to its last step. *)
-Lemma rebuild_repr_params_modes_with_rr_names (types : subkinds_rewriting)
+(* The unit of the fragment of
+   FlambdaReaperUnboxingRefinesClosuresParamsSpec.v is of the fragment of
+   FlambdaReaperUnboxingRefinesClosuresUpSpec.v, for the same code [up]. *)
+Lemma repr_params_within_up_unit (nr up : code_id -> bool)
+    (is_local : field -> bool) (F : facts) (T : tables)
+    (cannot_change : list node) (code_deps : finite_map code_dep)
+    (dominated : list (node * node)) (to_unbox tcr : list node)
+    (reach : bool -> variable -> code_id -> bool) (rem : code_id -> bool)
+    (e : expr) :
+  repr_params_unboxing_nr nr up is_local F T cannot_change code_deps
+    dominated to_unbox tcr reach rem e
+  = true ->
+  repr_up_unboxing_nr nr up is_local F T cannot_change code_deps dominated
+    to_unbox tcr reach rem e
+  = true.
+Proof.
+  unfold repr_params_unboxing_nr, repr_up_unboxing_nr. cbv zeta. intros H.
+  apply andb_true_iff in H as [H Huses]. rewrite Huses, andb_true_r.
+  refine (proj1 (p_within_g _ _ _ _ _ _ _ _ _ _ reach rem up _ _) e [] [] H).
+  intros C ap Hc. unfold repr_call_u. rewrite Hc. reflexivity.
+Qed.
+
+(* The two rebuilt units of the fragment of
+   FlambdaReaperUnboxingRefinesClosuresUpSpec.v, for any rewriting of what
+   the parameters kept state, are related by [rr], with the flow of the
+   run of the first as [reach] says, its unboxed names those of the unit
+   and its changed names those of the changes of representation of the
+   unit: the proof of the statement below up to its last step. *)
+Lemma rebuild_repr_up_modes_with_rr_names (types : subkinds_rewriting)
     (flag : reaper_preserve_direct_calls) (is_local : field -> bool)
     (u : unit_interface) (e : expr) (T : tables) (cannot_change : list node)
     (dominated : list (node * node)) (to_unbox tcr : list node) (pdc : bool)
@@ -6194,7 +7070,7 @@ Lemma rebuild_repr_params_modes_with_rr_names (types : subkinds_rewriting)
   is_local_slots_only is_local ->
   in_flow_fragment e = true ->
   check_closed is_local (traverse_unit flag u e) T = true ->
-  repr_params_unboxing_nr nr up is_local (traverse_unit flag u e) T
+  repr_up_unboxing_nr nr up is_local (traverse_unit flag u e) T
     cannot_change (unit_code_deps flag u e) dominated to_unbox tcr reach rem
     e
   = true ->
@@ -6227,7 +7103,7 @@ Lemma rebuild_repr_params_modes_with_rr_names (types : subkinds_rewriting)
 Proof.
   intros Hslots Hfragment Hclosed Hrepr Hcheck.
   set (F := traverse_unit flag u e) in *.
-  unfold repr_params_unboxing_nr in Hrepr.
+  unfold repr_up_unboxing_nr in Hrepr. cbv zeta in Hrepr.
   apply andb_true_iff in Hrepr as [Hrepr Huses].
   pose proof (unit_unboxed_fields_fresh F T dominated to_unbox e)
     as [Hdistinct Hfresh].
@@ -6378,7 +7254,22 @@ Proof.
                        (FlambdaNameAbstractionSpec.fresh_name (names_of e))
                        next noted deps cds (unit_kept e) (unit_codes e)
                        (static_names symbols_of_binding e) is_local nr types
-                       reach rem up Hcl Hslots Hfields_read Hreads_found Hmc)
+                       reach rem up
+                       (repr_call_u F (solution_of_tables T)
+                          (fun n => mem_node n cannot_change)
+                          (unit_code_deps flag u e)
+                          (static_names code_ids_bound e)
+                          (bound_code_metadata e) unboxed changed
+                          (bound_code_my_closures e) nr reach rem up)
+                       Hcl Hslots Hfields_read Hreads_found
+                       (call_rebuilt_u F (solution_of_tables T)
+                          (fun n => mem_node n cannot_change)
+                          (unit_code_deps flag u e) pdc
+                          (static_names code_ids_bound e)
+                          (bound_code_metadata e) unboxed changed
+                          (bound_code_my_closures e)
+                          (FlambdaNameAbstractionSpec.fresh_name (names_of e))
+                          next nr types reach rem up Hmc))
                 e empty_env empty_unbox_env [] None (unit_conts u))
     as Hrr.
   eexists _, (Wf (FlambdaNameAbstractionSpec.fresh_name (names_of e)) next).
@@ -6404,6 +7295,56 @@ Proof.
     unfold FlambdaNameAbstractionSpec.fresh_name in Hnext' |- *.
     split; intros ->; lia.
   - intros k [].
+Qed.
+
+(* The same for the fragment of
+   FlambdaReaperUnboxingRefinesClosuresParamsSpec.v. *)
+Lemma rebuild_repr_params_modes_with_rr_names (types : subkinds_rewriting)
+    (flag : reaper_preserve_direct_calls) (is_local : field -> bool)
+    (u : unit_interface) (e : expr) (T : tables) (cannot_change : list node)
+    (dominated : list (node * node)) (to_unbox tcr : list node) (pdc : bool)
+    (nr : code_id -> bool) (reach : bool -> variable -> code_id -> bool)
+    (rem up : code_id -> bool) :
+  is_local_slots_only is_local ->
+  in_flow_fragment e = true ->
+  check_closed is_local (traverse_unit flag u e) T = true ->
+  repr_params_unboxing_nr nr up is_local (traverse_unit flag u e) T
+    cannot_change (unit_code_deps flag u e) dominated to_unbox tcr reach rem
+    e
+  = true ->
+  check_unboxed_reads (traverse_unit flag u e) T dominated to_unbox = true ->
+  ∃ (CS : code_id -> option code_info) (W : variable -> Prop),
+    distinct
+      (field_variables
+         (M' (fst (unit_unboxed_fields (traverse_unit flag u e) T dominated
+                     to_unbox e))
+            (unit_changed_representations is_local (traverse_unit flag u e)
+               T dominated to_unbox tcr e)))
+    = true
+    ∧ (∀ z : variable, z ∈ variables_of e -> ~ W z)
+    ∧ rr (M' (fst (unit_unboxed_fields (traverse_unit flag u e) T dominated
+                     to_unbox e))
+            (unit_changed_representations is_local (traverse_unit flag u e)
+               T dominated to_unbox tcr e))
+        (CHf (fst (unit_unboxed_fields (traverse_unit flag u e) T dominated
+                     to_unbox e))
+           (unit_changed_representations is_local (traverse_unit flag u e) T
+              dominated to_unbox tcr e))
+        CS (fun b f id => reach b f id = true) W
+        (fun id : code_id => rem id = true) []
+        (rebuild_unit_cc_with types (traverse_unit flag u e)
+           (solution_of_tables T) (fun n => mem_node n cannot_change)
+           (unit_code_deps flag u e) pdc e)
+        (rebuild_unit_unbox_repr_mode_with types true is_local
+           (traverse_unit flag u e) T cannot_change (unit_code_deps flag u e)
+           dominated to_unbox tcr pdc e).
+Proof.
+  intros Hslots Hfragment Hclosed Hrepr Hcheck.
+  exact (rebuild_repr_up_modes_with_rr_names types flag is_local u e T
+           cannot_change dominated to_unbox tcr pdc nr reach rem up Hslots
+           Hfragment Hclosed
+           (repr_params_within_up_unit _ _ _ _ _ _ _ _ _ _ _ _ _ Hrepr)
+           Hcheck).
 Qed.
 
 (* The same for the fragment of
@@ -6638,6 +7579,49 @@ Proof.
   split; [ exact Hdistinct | ].
   split; [ apply CHf_M | split; [ apply CHf_fresh | exact Hrr ] ].
 Qed.
+
+(* The same for the fragment of
+   FlambdaReaperUnboxingRefinesClosuresUpSpec.v. *)
+Lemma rebuild_repr_up_modes_with_rr (types : subkinds_rewriting)
+    (flag : reaper_preserve_direct_calls) (is_local : field -> bool)
+    (u : unit_interface) (e : expr) (T : tables) (cannot_change : list node)
+    (dominated : list (node * node)) (to_unbox tcr : list node) (pdc : bool)
+    (nr : code_id -> bool) (reach : bool -> variable -> code_id -> bool)
+    (rem up : code_id -> bool) :
+  is_local_slots_only is_local ->
+  in_flow_fragment e = true ->
+  check_closed is_local (traverse_unit flag u e) T = true ->
+  repr_up_unboxing_nr nr up is_local (traverse_unit flag u e) T
+    cannot_change (unit_code_deps flag u e) dominated to_unbox tcr reach rem
+    e
+  = true ->
+  check_unboxed_reads (traverse_unit flag u e) T dominated to_unbox = true ->
+  ∃ (M : list (node * unboxed_fields))
+    (CH : variable -> option closure_repr)
+    (CS : code_id -> option code_info) (W : variable -> Prop),
+    distinct (field_variables M) = true
+    ∧ (∀ (x : variable) (r : closure_repr),
+         CH x = Some r -> fields_of M x = Some [])
+    ∧ (∀ (x : variable) (r : closure_repr),
+         CH x = Some r -> among x (field_variables M) = false)
+    ∧ rr M CH CS (fun b f id => reach b f id = true) W
+        (fun id : code_id => rem id = true) []
+        (rebuild_unit_cc_with types (traverse_unit flag u e)
+           (solution_of_tables T) (fun n => mem_node n cannot_change)
+           (unit_code_deps flag u e) pdc e)
+        (rebuild_unit_unbox_repr_mode_with types true is_local
+           (traverse_unit flag u e) T cannot_change (unit_code_deps flag u e)
+           dominated to_unbox tcr pdc e).
+Proof.
+  intros Hslots Hfragment Hclosed Hrepr Hcheck.
+  destruct (rebuild_repr_up_modes_with_rr_names types flag is_local u e T
+              cannot_change dominated to_unbox tcr pdc nr reach rem up Hslots
+              Hfragment Hclosed Hrepr Hcheck)
+    as (CS & W & Hdistinct & _ & Hrr).
+  eexists _, _, CS, W.
+  split; [ exact Hdistinct | ].
+  split; [ apply CHf_M | split; [ apply CHf_fresh | exact Hrr ] ].
+Qed.
 (* The same for the fragment of
    FlambdaReaperUnboxingRefinesClosuresWrapsSpec.v. *)
 Lemma rebuild_repr_wraps_modes_with_rr (types : subkinds_rewriting)
@@ -6794,6 +7778,45 @@ Lemma rebuild_repr_params_modes_with_refines_cc (types : subkinds_rewriting)
 Proof.
   intros Hslots Hfragment Hclosed Hrepr Hcheck Hflow.
   destruct (rebuild_repr_params_modes_with_rr types flag is_local u e T
+              cannot_change dominated to_unbox tcr pdc nr reach rem up Hslots
+              Hfragment Hclosed Hrepr Hcheck)
+    as (M & CH & CS & W & Hdistinct & HCM & HCf & Hrr).
+  exact (rr_refines_flow M Hdistinct CH HCM HCf CS _ W _ _ _ Hrr Hflow).
+Qed.
+
+(* The same for the fragment of
+   FlambdaReaperUnboxingRefinesClosuresUpSpec.v. *)
+Lemma rebuild_repr_up_modes_with_refines_cc (types : subkinds_rewriting)
+    (flag : reaper_preserve_direct_calls) (is_local : field -> bool)
+    (u : unit_interface) (e : expr) (T : tables) (cannot_change : list node)
+    (dominated : list (node * node)) (to_unbox tcr : list node) (pdc : bool)
+    (nr : code_id -> bool) (reach : bool -> variable -> code_id -> bool)
+    (rem up : code_id -> bool) :
+  is_local_slots_only is_local ->
+  in_flow_fragment e = true ->
+  check_closed is_local (traverse_unit flag u e) T = true ->
+  repr_up_unboxing_nr nr up is_local (traverse_unit flag u e) T
+    cannot_change (unit_code_deps flag u e) dominated to_unbox tcr reach rem
+    e
+  = true ->
+  check_unboxed_reads (traverse_unit flag u e) T dominated to_unbox = true ->
+  flow_run (fun b f id => reach b f id = true)
+    (fun id : code_id => rem id = true)
+    (State
+       (rebuild_unit_cc_with types (traverse_unit flag u e)
+          (solution_of_tables T) (fun n => mem_node n cannot_change)
+          (unit_code_deps flag u e) pdc e)
+       [] [] empty_static_env empty_heap no_reads) ->
+  program_refines
+    (rebuild_unit_cc_with types (traverse_unit flag u e)
+       (solution_of_tables T) (fun n => mem_node n cannot_change)
+       (unit_code_deps flag u e) pdc e)
+    (rebuild_unit_unbox_repr_mode_with types true is_local
+       (traverse_unit flag u e) T cannot_change (unit_code_deps flag u e)
+       dominated to_unbox tcr pdc e).
+Proof.
+  intros Hslots Hfragment Hclosed Hrepr Hcheck Hflow.
+  destruct (rebuild_repr_up_modes_with_rr types flag is_local u e T
               cannot_change dominated to_unbox tcr pdc nr reach rem up Hslots
               Hfragment Hclosed Hrepr Hcheck)
     as (M & CH & CS & W & Hdistinct & HCM & HCf & Hrr).
