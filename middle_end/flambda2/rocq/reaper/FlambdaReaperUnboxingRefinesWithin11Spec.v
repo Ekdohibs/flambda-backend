@@ -111,7 +111,13 @@
      handler takes a region, begun by the term, and ends it, is
      well-kinded, of the class with no any usage of the constants, fails
      [valued_unit], and passes [analysis_within_read] with no renaming:
-     the rebuild keeps the parameter and its argument, a region. *)
+     the rebuild keeps the parameter and its argument, a region.
+   FlambdaReaperUnboxingRefinesWithin12Spec.v states
+   [plain_read_valued_least_statement] and its six consequences with, in
+   place of [valued_unit], the premise that the parameters of handlers of
+   kind [Region] or [Rec_info] have no usages in the tables, and
+   FlambdaReaperUnboxingRefinesWithin12KindsSpec.v with a check of the
+   kinds of the term from which that premise follows. *)
 
 From Stdlib Require Import ZArith List Bool.
 From OxCamlStdlib Require Import OxCamlLogic.

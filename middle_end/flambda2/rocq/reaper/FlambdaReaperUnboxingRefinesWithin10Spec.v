@@ -140,6 +140,10 @@
      call reaches has none) fails [dropped_unused], meets every other
      premise of [plain_analysis_within_read_dropped_statement], and passes
      [analysis_within_read] with no renaming.
+     FlambdaReaperUnboxingRefinesWithin12ArgsSpec.v states
+     [plain_analysis_within_read_dropped_statement] and its six
+     consequences where such an argument meets [poison_argument_ok] at
+     its calls ([dropped_reached]), which that unit does.
    - [dropped_read_example_statement]: a unit whose first rebuild gives
      poison to an argument with no use, whose parameter has the usages of
      a read, meets every premise of [plain_read_usages_dropped_statement]
