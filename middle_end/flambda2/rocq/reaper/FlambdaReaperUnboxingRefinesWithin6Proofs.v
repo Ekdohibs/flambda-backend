@@ -95,9 +95,49 @@ From OxCamlFlambda2 Require Import FlambdaReaperLeastSpec
   FlambdaReaperUnboxingRefinesWithin5SimProofs.
 Import ListNotations.
 
-Module W3P := FlambdaReaperUnboxingRefinesWithin3Proofs.
-Module W5P := FlambdaReaperUnboxingRefinesWithin5Proofs.
-Module W6PP := FlambdaReaperUnboxingRefinesWithin6PoisonProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module W3P.
+  Import FlambdaReaperUnboxingRefinesWithin3Proofs.
+  Abbreviation poison_graph := poison_graph (only parsing).
+  Abbreviation P_alias_S := P_alias_S (only parsing).
+  Abbreviation P_any_source_S := P_any_source_S (only parsing).
+  Abbreviation P_any_source_U := P_any_source_U (only parsing).
+  Abbreviation P_has_source_S := P_has_source_S (only parsing).
+  Abbreviation P_has_source_U := P_has_source_U (only parsing).
+  Abbreviation P_any_source := P_any_source (only parsing).
+  Abbreviation poison_constructor_spec :=
+    poison_constructor_spec (only parsing).
+  Abbreviation poison_argument_spec := poison_argument_spec (only parsing).
+  Abbreviation P_any_source_false := P_any_source_false (only parsing).
+  Abbreviation P_alias := P_alias (only parsing).
+  Abbreviation unused_has_usage := unused_has_usage (only parsing).
+  Abbreviation P_has_source := P_has_source (only parsing).
+  Abbreviation unused_alias := unused_alias (only parsing).
+  Abbreviation unused_any_usage := unused_any_usage (only parsing).
+  Abbreviation unused_accessor := unused_accessor (only parsing).
+  Abbreviation unused_use := unused_use (only parsing).
+  Abbreviation facts_poison_graph := facts_poison_graph (only parsing).
+  Abbreviation in_rename2 := in_rename2 (only parsing).
+  Abbreviation in_rename3 := in_rename3 (only parsing).
+  Abbreviation in_rename_triple := in_rename_triple (only parsing).
+  Abbreviation inb_In := inb_In (only parsing).
+  Abbreviation flow_reach2_used := flow_reach2_used (only parsing).
+  Abbreviation over_reach_used := over_reach_used (only parsing).
+  Abbreviation rem_reach_used := rem_reach_used (only parsing).
+  Abbreviation not_unused := not_unused (only parsing).
+End W3P.
+Module W5P.
+  Import FlambdaReaperUnboxingRefinesWithin5Proofs.
+  Abbreviation no_local_slots := no_local_slots (only parsing).
+  Abbreviation auto_dead_call := auto_dead_call (only parsing).
+  Abbreviation unused_constants := unused_constants (only parsing).
+End W5P.
+Module W6PP.
+  Import FlambdaReaperUnboxingRefinesWithin6PoisonProofs.
+  Abbreviation plain_unit_poison_reads_sim :=
+    plain_unit_poison_reads_sim (only parsing).
+End W6PP.
 
 (* ======================================================================== *)
 (* The unit's tables with poison, at the facts of the first rebuilt unit    *)

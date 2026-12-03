@@ -59,18 +59,124 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs FlambdaReaperTypesProofs
 From OxCamlFlambda2 Require Import FlambdaReaperSolutionProofs.
 Import ListNotations.
 
-Module TP := FlambdaReaperTypesProofs.
-Module TTP := FlambdaReaperTypesTraversalProofs.
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module CTP := FlambdaReaperClosuresTablesProofs.
-Module FTP := FlambdaReaperClosuresTablesFieldsProofs.
-Module STP := FlambdaReaperClosuresTablesSlotsProofs.
-Module LP := FlambdaReaperLeastProofs.
-Module TSP := FlambdaReaperTraversalSlotsProofs.
-Module US := FlambdaReaperUnboxingSpec.
-Module UP := FlambdaReaperUnboxingProofs.
-Module UF := FlambdaReaperUnboxingFuelSpec.
-Module Ty := FlambdaReaperTypes.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation usages_carry_sources := usages_carry_sources (only parsing).
+  Abbreviation In_dedup_nodes := In_dedup_nodes (only parsing).
+  Abbreviation In_filter_has_use := In_filter_has_use (only parsing).
+  Abbreviation usages_of_iff := usages_of_iff (only parsing).
+  Abbreviation accessors_of_iff := accessors_of_iff (only parsing).
+  Abbreviation In_filter_map_fst := In_filter_map_fst (only parsing).
+  Abbreviation field_used_as_alias := field_used_as_alias (only parsing).
+  Abbreviation sources_not_any := sources_not_any (only parsing).
+  Abbreviation field_used_top_any_usage :=
+    field_used_top_any_usage (only parsing).
+  Abbreviation gfoc_spec := gfoc_spec (only parsing).
+  Abbreviation least_closed_tables := least_closed_tables (only parsing).
+  Abbreviation node_eqb_decides := node_eqb_decides (only parsing).
+  Abbreviation set_function_slots_in := set_function_slots_in (only parsing).
+End TP.
+Module TTP.
+  Import FlambdaReaperTypesTraversalProofs.
+  Abbreviation dominated_self := dominated_self (only parsing).
+  Abbreviation function_slots_mutual_traversal :=
+    function_slots_mutual_traversal (only parsing).
+End TTP.
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation dedup_in := dedup_in (only parsing).
+  Abbreviation field_step := field_step (only parsing).
+  Abbreviation mk_unboxed_fields_nil := mk_unboxed_fields_nil (only parsing).
+  Abbreviation mk_unboxed_fields_cons := mk_unboxed_fields_cons (only parsing).
+  Abbreviation unboxed_fields_of_names_dom :=
+    unboxed_fields_of_names_dom (only parsing).
+End URP.
+Module CTP.
+  Import FlambdaReaperClosuresTablesProofs.
+  Abbreviation closure_let_self := closure_let_self (only parsing).
+End CTP.
+Module FTP.
+  Import FlambdaReaperClosuresTablesFieldsProofs.
+  Abbreviation reprs_in := reprs_in (only parsing).
+  Abbreviation mk_field_source := mk_field_source (only parsing).
+  Abbreviation source_constructor := source_constructor (only parsing).
+  Abbreviation sets_of_traversal := sets_of_traversal (only parsing).
+  Abbreviation closure_of_x := closure_of_x (only parsing).
+End FTP.
+Module STP.
+  Import FlambdaReaperClosuresTablesSlotsProofs.
+  Abbreviation let_node_exact := let_node_exact (only parsing).
+  Abbreviation closure_value_slots := closure_value_slots (only parsing).
+  Abbreviation with_mono := with_mono (only parsing).
+  Abbreviation rebuild_repr_frag3_refines_cc :=
+    rebuild_repr_frag3_refines_cc (only parsing).
+  Abbreviation rebuild_repr_frag3_observably :=
+    rebuild_repr_frag3_observably (only parsing).
+  Abbreviation rebuild_repr_frag3_local :=
+    rebuild_repr_frag3_local (only parsing).
+End STP.
+Module LP.
+  Import FlambdaReaperLeastProofs.
+  Abbreviation read_only := read_only (only parsing).
+  Abbreviation ro_alias := ro_alias (only parsing).
+  Abbreviation ro_propagate := ro_propagate (only parsing).
+  Abbreviation ro_parameter_to := ro_parameter_to (only parsing).
+  Abbreviation ro_parameter_base := ro_parameter_base (only parsing).
+  Abbreviation ro_constructor := ro_constructor (only parsing).
+  Abbreviation ro_any_source := ro_any_source (only parsing).
+  Abbreviation ro_zero_alloc := ro_zero_alloc (only parsing).
+  Abbreviation ro_if_used := ro_if_used (only parsing).
+  Abbreviation ro_use := ro_use (only parsing).
+  Abbreviation ro_accessor := ro_accessor (only parsing).
+  Abbreviation ro_if_any_source := ro_if_any_source (only parsing).
+  Abbreviation least_closed := least_closed (only parsing).
+  Abbreviation least_holds := least_holds (only parsing).
+  Abbreviation least_derivable := least_derivable (only parsing).
+  Abbreviation sources_any_usage := sources_any_usage (only parsing).
+  Abbreviation only_read_into_read_only :=
+    only_read_into_read_only (only parsing).
+End LP.
+Module TSP.
+  Import FlambdaReaperTraversalSlotsProofs.
+  Abbreviation slot_reads_projected := slot_reads_projected (only parsing).
+  Abbreviation slot_read_only := slot_read_only (only parsing).
+End TSP.
+Module US.
+  Import FlambdaReaperUnboxingSpec.
+  Abbreviation unboxing_closed := unboxing_closed (only parsing).
+  Abbreviation dominated_by_allocation_point :=
+    dominated_by_allocation_point (only parsing).
+  Abbreviation cu_cu0 := cu_cu0 (only parsing).
+  Abbreviation cu0_any_usage := cu0_any_usage (only parsing).
+  Abbreviation crr1_function_slot := crr1_function_slot (only parsing).
+  Abbreviation crr_crr1 := crr_crr1 (only parsing).
+  Abbreviation crr0_any_source_usage := crr0_any_source_usage (only parsing).
+  Abbreviation crr0_other_source := crr0_other_source (only parsing).
+  Abbreviation crr0_local_reading := crr0_local_reading (only parsing).
+  Abbreviation crr0_local_sources := crr0_local_sources (only parsing).
+End US.
+Module UP.
+  Import FlambdaReaperUnboxingProofs.
+  Abbreviation check_dominated_sound := check_dominated_sound (only parsing).
+  Abbreviation check_to_change_representation_fixed_sound :=
+    check_to_change_representation_fixed_sound (only parsing).
+End UP.
+Module UF.
+  Import FlambdaReaperUnboxingFuelSpec.
+  Abbreviation unboxing_depth := unboxing_depth (only parsing).
+End UF.
+Module Ty.
+  Import FlambdaReaperTypes.
+  Abbreviation plain_context := plain_context (only parsing).
+  Abbreviation field_used_as := field_used_as (only parsing).
+  Abbreviation is_nil := is_nil (only parsing).
+  Abbreviation constructors_of := constructors_of (only parsing).
+  Abbreviation rc_is_local := rc_is_local (only parsing).
+  Abbreviation any_usage := any_usage (only parsing).
+  Abbreviation field_used_top := field_used_top (only parsing).
+End Ty.
 
 Ltac unfold_rels :=
   cbn [graph_of_facts solution_of_tables holds g_alias g_use g_accessor

@@ -94,19 +94,124 @@ From OxCamlFlambda2Types Require FlambdaTypeMeaningBoolProofs
   FlambdaTypingEnvProofs FlambdaEnvAliasesProofs FlambdaTypeGrammarProofs.
 Import ListNotations.
 
-Module SIM := FlambdaReaperUnboxingRefinesClosuresSimProofs.
-Module CP := FlambdaReaperUnboxingRefinesClosuresProofs.
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module UCS := FlambdaReaperUnboxingRefinesCallsSimProofs.
-Module TP := FlambdaReaperTypesProofs.
-Module TT := FlambdaReaperTypesTraversalProofs.
-Module TTS := FlambdaReaperTypesTraversalSpec.
-Module UTP := FlambdaReaperTypesTraversalUnaliasedProofs.
-Module TCP := FlambdaReaperTypesCallsProofs.
-Module RX := FlambdaReaperTypesReprExitProofs.
-Module CX := FlambdaReaperTypesCallsExitProofs.
-Module WK := FlambdaWellKindedSpec.
-Module WKP := FlambdaWellKindedProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module SIM.
+  Import FlambdaReaperUnboxingRefinesClosuresSimProofs.
+  Abbreviation crel_exact := crel_exact (only parsing).
+  Abbreviation slot_holds := slot_holds (only parsing).
+  Abbreviation code_info := code_info (only parsing).
+  Abbreviation rr_bindings := rr_bindings (only parsing).
+  Abbreviation related := related (only parsing).
+  Abbreviation related_let_static := related_let_static (only parsing).
+  Abbreviation flow_run := flow_run (only parsing).
+  Abbreviation related_answered := related_answered (only parsing).
+  Abbreviation rr := rr (only parsing).
+  Abbreviation related_initial := related_initial (only parsing).
+  Abbreviation flow_run_total := flow_run_total (only parsing).
+  Abbreviation related_static_values := related_static_values (only parsing).
+  Abbreviation related_env := related_env (only parsing).
+End SIM.
+Module CP.
+  Import FlambdaReaperUnboxingRefinesClosuresProofs.
+  Abbreviation rebuild_repr_reach_modes_with_rr_names :=
+    rebuild_repr_reach_modes_with_rr_names (only parsing).
+  Abbreviation repr_calls_within_reach_unit :=
+    repr_calls_within_reach_unit (only parsing).
+  Abbreviation CHf_M := CHf_M (only parsing).
+  Abbreviation CHf_fresh := CHf_fresh (only parsing).
+  Abbreviation CHf := CHf (only parsing).
+  Abbreviation CHf_var := CHf_var (only parsing).
+  Abbreviation M' := M' (only parsing).
+  Abbreviation plain_variable_M' := plain_variable_M' (only parsing).
+End CP.
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation path_value := path_value (only parsing).
+  Abbreviation field_value := field_value (only parsing).
+  Abbreviation upath_unboxed_inv := upath_unboxed_inv (only parsing).
+  Abbreviation upath_not_unboxed_inv := upath_not_unboxed_inv (only parsing).
+  Abbreviation field_variables := field_variables (only parsing).
+  Abbreviation unit_unboxed_fields_fresh :=
+    unit_unboxed_fields_fresh (only parsing).
+  Abbreviation plain_variable := plain_variable (only parsing).
+End URP.
+Module UCS.
+  Import FlambdaReaperUnboxingRefinesCallsSimProofs.
+  Abbreviation fields_leaves_paths := fields_leaves_paths (only parsing).
+End UCS.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation node_eqb_decides := node_eqb_decides (only parsing).
+  Abbreviation least_closed_tables := least_closed_tables (only parsing).
+  Abbreviation rebuilt_changed_of_runs :=
+    rebuilt_changed_of_runs (only parsing).
+  Abbreviation held_rc := held_rc (only parsing).
+  Abbreviation statics_changed_of_unstored :=
+    statics_changed_of_unstored (only parsing).
+  Abbreviation sets_whole_of_unstored := sets_whole_of_unstored (only parsing).
+  Abbreviation changed_example_constructors :=
+    changed_example_constructors (only parsing).
+End TP.
+Module TT.
+  Import FlambdaReaperTypesTraversalProofs.
+  Abbreviation rinv := rinv (only parsing).
+  Abbreviation in_new := in_new (only parsing).
+  Abbreviation sfs_iff := sfs_iff (only parsing).
+  Abbreviation self_dominated := self_dominated (only parsing).
+  Abbreviation keyed_lookup_some := keyed_lookup_some (only parsing).
+  Abbreviation dominated_self := dominated_self (only parsing).
+  Abbreviation rinv_step := rinv_step (only parsing).
+  Abbreviation function_slots_of_sets_traversal :=
+    function_slots_of_sets_traversal (only parsing).
+  Abbreviation function_slots_mutual_traversal :=
+    function_slots_mutual_traversal (only parsing).
+  Abbreviation changed_closures_one_allocation_unaliased :=
+    changed_closures_one_allocation_unaliased (only parsing).
+End TT.
+Module TTS.
+  Import FlambdaReaperTypesTraversalSpec.
+  Abbreviation function_slots_of_sets := function_slots_of_sets (only parsing).
+  Abbreviation changed_closures_one_allocation :=
+    changed_closures_one_allocation (only parsing).
+End TTS.
+Module UTP.
+  Import FlambdaReaperTypesTraversalUnaliasedProofs.
+  Abbreviation closures_unaliased_traversal :=
+    closures_unaliased_traversal (only parsing).
+  Abbreviation changed_type_sound_full :=
+    changed_type_sound_full (only parsing).
+  Abbreviation changed_type_sound_full_landed :=
+    changed_type_sound_full_landed (only parsing).
+  Abbreviation stored_type_sound_full := stored_type_sound_full (only parsing).
+  Abbreviation stored_type_sound_full_landed :=
+    stored_type_sound_full_landed (only parsing).
+End UTP.
+Module TCP.
+  Import FlambdaReaperTypesCallsProofs.
+  Abbreviation least_with_checks := least_with_checks (only parsing).
+  Abbreviation cc_checks := cc_checks (only parsing).
+  Abbreviation cc_states := cc_states (only parsing).
+  Abbreviation statics_rebuilt_values := statics_rebuilt_values (only parsing).
+End TCP.
+Module CX.
+  Import FlambdaReaperTypesCallsExitProofs.
+  Abbreviation shrinking_reaches := shrinking_reaches (only parsing).
+End CX.
+Module WK.
+  Import FlambdaWellKindedSpec.
+  Abbreviation slot_kinds := slot_kinds (only parsing).
+  Abbreviation value_well_kinded := value_well_kinded (only parsing).
+  Abbreviation has_kind := has_kind (only parsing).
+  Abbreviation arity_env := arity_env (only parsing).
+  Abbreviation state_well_kinded := state_well_kinded (only parsing).
+  Abbreviation env_well_kinded := env_well_kinded (only parsing).
+End WK.
+Module WKP.
+  Import FlambdaWellKindedProofs.
+  Abbreviation run_well_kinded := run_well_kinded (only parsing).
+  Abbreviation well_kinded_unit_state := well_kinded_unit_state (only parsing).
+End WKP.
 
 (* ======================================================================== *)
 (* The closure of the third run                                             *)

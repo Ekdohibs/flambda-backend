@@ -45,14 +45,134 @@ From OxCamlFlambda2Types Require Import FlambdaTypeGrammar
   FlambdaCodeAgeRelation.
 Import ListNotations.
 
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module UHP := FlambdaReaperUnboxingRefinesHeapProofs.
-Module UCP := FlambdaReaperUnboxingRefinesCallsProofs.
-Module UNP := FlambdaReaperUnboxingRefinesNeverProofs.
-Module UUP := FlambdaReaperUnboxingRefinesUnitFlowProofs.
-Module UXP := FlambdaReaperUnboxingRefinesClosuresProofs.
-Module UXCP := FlambdaReaperUnboxingRefinesClosuresCallsProofs.
-Module TP := FlambdaReaperTypesProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation rebuild_unbox_refines_rebuild :=
+    rebuild_unbox_refines_rebuild (only parsing).
+  Abbreviation rebuild_unbox_refines_observably :=
+    rebuild_unbox_refines_observably (only parsing).
+  Abbreviation rebuild_unbox_refines_observably_local :=
+    rebuild_unbox_refines_observably_local (only parsing).
+End URP.
+Module UHP.
+  Import FlambdaReaperUnboxingRefinesHeapProofs.
+  Abbreviation rebuild_unbox_refines_rebuild_heap :=
+    rebuild_unbox_refines_rebuild_heap (only parsing).
+  Abbreviation rebuild_unbox_refines_up_to_heap :=
+    rebuild_unbox_refines_up_to_heap (only parsing).
+  Abbreviation rebuild_unbox_refines_up_to_heap_local :=
+    rebuild_unbox_refines_up_to_heap_local (only parsing).
+End UHP.
+Module UCP.
+  Import FlambdaReaperUnboxingRefinesCallsProofs.
+  Abbreviation rebuild_unbox_fixed_refines_cc :=
+    rebuild_unbox_fixed_refines_cc (only parsing).
+  Abbreviation rebuild_unbox_fixed_refines_observably :=
+    rebuild_unbox_fixed_refines_observably (only parsing).
+  Abbreviation rebuild_unbox_fixed_refines_observably_local :=
+    rebuild_unbox_fixed_refines_observably_local (only parsing).
+  Abbreviation rebuild_unbox_fixed_refines_cc_never_returns :=
+    rebuild_unbox_fixed_refines_cc_never_returns (only parsing).
+  Abbreviation rebuild_unbox_fixed_observably_never_returns :=
+    rebuild_unbox_fixed_observably_never_returns (only parsing).
+  Abbreviation rebuild_unbox_fixed_local_never_returns :=
+    rebuild_unbox_fixed_local_never_returns (only parsing).
+End UCP.
+Module UNP.
+  Import FlambdaReaperUnboxingRefinesNeverProofs.
+  Abbreviation rebuild_unbox_nr_ind_refines_cc :=
+    rebuild_unbox_nr_ind_refines_cc (only parsing).
+  Abbreviation rebuild_unbox_nr_ind_refines_observably :=
+    rebuild_unbox_nr_ind_refines_observably (only parsing).
+  Abbreviation rebuild_unbox_nr_ind_refines_observably_local :=
+    rebuild_unbox_nr_ind_refines_observably_local (only parsing).
+End UNP.
+Module UUP.
+  Import FlambdaReaperUnboxingRefinesUnitFlowProofs.
+  Abbreviation rebuild_unbox_unit_flow3_refines_cc :=
+    rebuild_unbox_unit_flow3_refines_cc (only parsing).
+  Abbreviation rebuild_unbox_unit_flow3_refines_observably :=
+    rebuild_unbox_unit_flow3_refines_observably (only parsing).
+  Abbreviation rebuild_unbox_unit_flow3_refines_observably_local :=
+    rebuild_unbox_unit_flow3_refines_observably_local (only parsing).
+  Abbreviation rebuild_unbox_unit_never_refines_cc :=
+    rebuild_unbox_unit_never_refines_cc (only parsing).
+  Abbreviation rebuild_unbox_unit_never_refines_observably :=
+    rebuild_unbox_unit_never_refines_observably (only parsing).
+  Abbreviation rebuild_unbox_unit_never_refines_observably_local :=
+    rebuild_unbox_unit_never_refines_observably_local (only parsing).
+End UUP.
+Module UXP.
+  Import FlambdaReaperUnboxingRefinesClosuresProofs.
+  Abbreviation rebuild_repr_fixed_refines_cc :=
+    rebuild_repr_fixed_refines_cc (only parsing).
+  Abbreviation rebuild_repr_fixed_refines_observably :=
+    rebuild_repr_fixed_refines_observably (only parsing).
+  Abbreviation rebuild_repr_fixed_refines_observably_local :=
+    rebuild_repr_fixed_refines_observably_local (only parsing).
+  Abbreviation rebuild_repr_fixed_refines_cc_never_returns :=
+    rebuild_repr_fixed_refines_cc_never_returns (only parsing).
+  Abbreviation rebuild_repr_fixed_observably_never_returns :=
+    rebuild_repr_fixed_observably_never_returns (only parsing).
+  Abbreviation rebuild_repr_fixed_local_never_returns :=
+    rebuild_repr_fixed_local_never_returns (only parsing).
+End UXP.
+Module UXCP.
+  Import FlambdaReaperUnboxingRefinesClosuresCallsProofs.
+  Abbreviation rebuild_repr_calls_refines_cc :=
+    rebuild_repr_calls_refines_cc (only parsing).
+  Abbreviation rebuild_repr_calls_observably :=
+    rebuild_repr_calls_observably (only parsing).
+  Abbreviation rebuild_repr_calls_local :=
+    rebuild_repr_calls_local (only parsing).
+  Abbreviation rebuild_repr_calls_with_types_refines_cc :=
+    rebuild_repr_calls_with_types_refines_cc (only parsing).
+  Abbreviation rebuild_repr_calls_with_types_observably :=
+    rebuild_repr_calls_with_types_observably (only parsing).
+  Abbreviation rebuild_repr_calls_with_types_local :=
+    rebuild_repr_calls_with_types_local (only parsing).
+End UXCP.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation rebuild_unbox_with_types_refines_rebuild :=
+    rebuild_unbox_with_types_refines_rebuild (only parsing).
+  Abbreviation rebuild_unbox_with_types_refines_observably :=
+    rebuild_unbox_with_types_refines_observably (only parsing).
+  Abbreviation rebuild_unbox_with_types_refines_observably_local :=
+    rebuild_unbox_with_types_refines_observably_local (only parsing).
+  Abbreviation rebuild_unbox_with_types_refines_rebuild_heap :=
+    rebuild_unbox_with_types_refines_rebuild_heap (only parsing).
+  Abbreviation rebuild_unbox_with_types_refines_up_to_heap :=
+    rebuild_unbox_with_types_refines_up_to_heap (only parsing).
+  Abbreviation rebuild_unbox_with_types_refines_up_to_heap_local :=
+    rebuild_unbox_with_types_refines_up_to_heap_local (only parsing).
+  Abbreviation rebuild_unbox_fixed_with_types_refines_cc_nr :=
+    rebuild_unbox_fixed_with_types_refines_cc_nr (only parsing).
+  Abbreviation rebuild_unbox_fixed_with_types_observably_nr :=
+    rebuild_unbox_fixed_with_types_observably_nr (only parsing).
+  Abbreviation rebuild_unbox_fixed_with_types_local_nr :=
+    rebuild_unbox_fixed_with_types_local_nr (only parsing).
+  Abbreviation rebuild_repr_fixed_with_types_refines_cc_nr :=
+    rebuild_repr_fixed_with_types_refines_cc_nr (only parsing).
+  Abbreviation rebuild_repr_fixed_with_types_observably_nr :=
+    rebuild_repr_fixed_with_types_observably_nr (only parsing).
+  Abbreviation rebuild_repr_fixed_with_types_local_nr :=
+    rebuild_repr_fixed_with_types_local_nr (only parsing).
+  Abbreviation rebuild_unbox_nr_ind_with_types_refines_cc :=
+    rebuild_unbox_nr_ind_with_types_refines_cc (only parsing).
+  Abbreviation rebuild_unbox_nr_ind_with_types_observably :=
+    rebuild_unbox_nr_ind_with_types_observably (only parsing).
+  Abbreviation rebuild_unbox_nr_ind_with_types_local :=
+    rebuild_unbox_nr_ind_with_types_local (only parsing).
+  Abbreviation rebuild_unbox_unit_never_with_types_refines_cc :=
+    rebuild_unbox_unit_never_with_types_refines_cc (only parsing).
+  Abbreviation rebuild_unbox_unit_never_with_types_observably :=
+    rebuild_unbox_unit_never_with_types_observably (only parsing).
+  Abbreviation rebuild_unbox_unit_never_with_types_local :=
+    rebuild_unbox_unit_never_with_types_local (only parsing).
+End TP.
 
 (* ======================================================================== *)
 (* Units on the machine                                                     *)

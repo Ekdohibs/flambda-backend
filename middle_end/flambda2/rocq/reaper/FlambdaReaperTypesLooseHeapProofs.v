@@ -60,56 +60,50 @@ From OxCamlFlambda2Types Require Import FlambdaTypeGrammar
   FlambdaTypeMeaningSpec FlambdaTypingEnv FlambdaTypingEnvSpec.
 Import ListNotations.
 
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
 Module TP.
-  Notation fixes_sound := FlambdaReaperTypesProofs.fixes_sound (only parsing).
-  Notation all_fixes_sound :=
-    FlambdaReaperTypesProofs.all_fixes_sound (only parsing).
-  Notation landed_fixes_sound :=
-    FlambdaReaperTypesProofs.landed_fixes_sound (only parsing).
+  Import FlambdaReaperTypesProofs.
+  Abbreviation fixes_sound := fixes_sound (only parsing).
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
 End TP.
 Module THP.
-  Notation rewrite_result_type_sound_heap_gen :=
-    FlambdaReaperTypesHeapProofs.rewrite_result_type_sound_heap_gen
-    (only parsing).
-  Notation rewrite_symbol_type_sound_heap_gen :=
-    FlambdaReaperTypesHeapProofs.rewrite_symbol_type_sound_heap_gen
-    (only parsing).
+  Import FlambdaReaperTypesHeapProofs.
+  Abbreviation rewrite_result_type_sound_heap_gen :=
+    rewrite_result_type_sound_heap_gen (only parsing).
+  Abbreviation rewrite_symbol_type_sound_heap_gen :=
+    rewrite_symbol_type_sound_heap_gen (only parsing).
 End THP.
 Module TXP.
-  Notation unboxed_result_heap_gen :=
-    FlambdaReaperTypesTraversalHeapProofs.unboxed_result_heap_gen
-    (only parsing).
+  Import FlambdaReaperTypesTraversalHeapProofs.
+  Abbreviation unboxed_result_heap_gen :=
+    unboxed_result_heap_gen (only parsing).
 End TXP.
 Module CP.
-  Notation least_with_checks :=
-    FlambdaReaperTypesCallsProofs.least_with_checks (only parsing).
-  Notation type_satisfied_values_only :=
-    FlambdaReaperTypesCallsProofs.type_satisfied_values_only (only parsing).
-  Notation values_only :=
-    FlambdaReaperTypesCallsProofs.values_only (only parsing).
-  Notation fields_hold_values :=
-    FlambdaReaperTypesCallsProofs.fields_hold_values (only parsing).
+  Import FlambdaReaperTypesCallsProofs.
+  Abbreviation least_with_checks := least_with_checks (only parsing).
+  Abbreviation type_satisfied_values_only :=
+    type_satisfied_values_only (only parsing).
+  Abbreviation values_only := values_only (only parsing).
+  Abbreviation fields_hold_values := fields_hold_values (only parsing).
 End CP.
 Module LP.
-  Notation cc_hyps := FlambdaReaperTypesLooseProofs.cc_hyps (only parsing).
-  Notation cc_hyps_plain :=
-    FlambdaReaperTypesLooseProofs.cc_hyps_plain (only parsing).
-  Notation plain_is_cc :=
-    FlambdaReaperTypesLooseProofs.plain_is_cc (only parsing).
-  Notation cc_hyps_checked :=
-    FlambdaReaperTypesLooseProofs.cc_hyps_checked (only parsing).
+  Import FlambdaReaperTypesLooseProofs.
+  Abbreviation cc_hyps := cc_hyps (only parsing).
+  Abbreviation cc_hyps_plain := cc_hyps_plain (only parsing).
+  Abbreviation plain_is_cc := plain_is_cc (only parsing).
+  Abbreviation cc_hyps_checked := cc_hyps_checked (only parsing).
 End LP.
 Module CHP.
-  Notation cc_states_heap :=
-    FlambdaReaperTypesCallsHeapProofs.cc_states_heap (only parsing).
-  Notation calls_exit_heap :=
-    FlambdaReaperTypesCallsHeapProofs.calls_exit_heap (only parsing).
-  Notation calls_states_heap :=
-    FlambdaReaperTypesCallsHeapProofs.calls_states_heap (only parsing).
+  Import FlambdaReaperTypesCallsHeapProofs.
+  Abbreviation cc_states_heap := cc_states_heap (only parsing).
+  Abbreviation calls_exit_heap := calls_exit_heap (only parsing).
+  Abbreviation calls_states_heap := calls_states_heap (only parsing).
 End CHP.
 Module RH.
-  Notation cc_return_heap_gen :=
-    FlambdaReaperTypesReturnsHeapProofs.cc_return_heap_gen (only parsing).
+  Import FlambdaReaperTypesReturnsHeapProofs.
+  Abbreviation cc_return_heap_gen := cc_return_heap_gen (only parsing).
 End RH.
 
 (* ======================================================================== *)

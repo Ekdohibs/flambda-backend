@@ -337,8 +337,23 @@ Import FlambdaReaperRegionsSpec.RegionsExamples.
 
 Local Open Scope positive_scope.
 
-Module E := FlambdaReaperUnboxing.Examples.
-Module C := FlambdaReaperUnboxingRefinesSpec.CallExample.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module E.
+  Import FlambdaReaperUnboxing.Examples.
+  Abbreviation load := load (only parsing).
+  Abbreviation make_block := make_block (only parsing).
+  Abbreviation int := int (only parsing).
+  Abbreviation call_50 := call_50 (only parsing).
+  Abbreviation v := v (only parsing).
+  Abbreviation m := m (only parsing).
+  Abbreviation consts := consts (only parsing).
+End E.
+Module C.
+  Import FlambdaReaperUnboxingRefinesSpec.CallExample.
+  Abbreviation callee := callee (only parsing).
+  Abbreviation tables := tables (only parsing).
+End C.
 
 (* The unit of FlambdaReaperUnboxingRefinesSpec.CallExample, with the call
    in a region that the handler of its result ends:

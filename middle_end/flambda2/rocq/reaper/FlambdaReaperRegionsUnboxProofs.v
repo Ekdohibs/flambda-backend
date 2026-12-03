@@ -52,7 +52,21 @@ From OxCamlFlambda2 Require FlambdaReaperSolutionProofs
   FlambdaReaperRebuildProofs.
 Import ListNotations.
 
-Module URP := FlambdaReaperUnboxingRefinesProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation node_eqb_decides := node_eqb_decides (only parsing).
+  Abbreviation unboxed_fields_of_names_dom :=
+    unboxed_fields_of_names_dom (only parsing).
+  Abbreviation fold_max_le := fold_max_le (only parsing).
+  Abbreviation coherent := coherent (only parsing).
+  Abbreviation local_closure_free := local_closure_free (only parsing).
+  Abbreviation refines_observably_refines :=
+    refines_observably_refines (only parsing).
+  Abbreviation rebuild_unbox_refines_rebuild_sol :=
+    rebuild_unbox_refines_rebuild_sol (only parsing).
+End URP.
 
 (* ======================================================================== *)
 (* The tables of the erased unit                                            *)

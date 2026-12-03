@@ -54,7 +54,21 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs
   FlambdaReaperUnboxingRefinesWithin4Proofs.
 Import ListNotations.
 
-Module W3P := FlambdaReaperUnboxingRefinesWithin3Proofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module W3P.
+  Import FlambdaReaperUnboxingRefinesWithin3Proofs.
+  Abbreviation in_unused := in_unused (only parsing).
+  Abbreviation P_alias_U := P_alias_U (only parsing).
+  Abbreviation unused_alias := unused_alias (only parsing).
+  Abbreviation unused_use := unused_use (only parsing).
+  Abbreviation P_has_usage := P_has_usage (only parsing).
+  Abbreviation unused_has_usage := unused_has_usage (only parsing).
+  Abbreviation P_any_source_U := P_any_source_U (only parsing).
+  Abbreviation nodes_accessor := nodes_accessor (only parsing).
+  Abbreviation P_any_source_false := P_any_source_false (only parsing).
+  Abbreviation P_has_source_S := P_has_source_S (only parsing).
+End W3P.
 
 (* ======================================================================== *)
 (* Helpers                                                                  *)

@@ -65,16 +65,66 @@ From OxCamlFlambda2 Require FlambdaReaperCallingConventionsSpec
   FlambdaReaperUnboxingRefinesNever2Proofs FlambdaReaperTypesProofs.
 Import ListNotations.
 
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module URCP := FlambdaReaperUnboxingRefinesCallsProofs.
-Module URHP := FlambdaReaperUnboxingRefinesHeapProofs.
-Module CCP := FlambdaReaperCallingConventionsProofs.
-Module TP := FlambdaReaperTypesProofs.
-Module URR1 := FlambdaReaperUnboxingRefinesReachProofs.
-Module URR2 := FlambdaReaperUnboxingRefinesReach2Proofs.
-Module URO2 := FlambdaReaperUnboxingRefinesOver2Proofs.
-Module URR3 := FlambdaReaperUnboxingRefinesReach3Proofs.
-Module N2P := FlambdaReaperUnboxingRefinesNever2Proofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation refines_observably_refines :=
+    refines_observably_refines (only parsing).
+End URP.
+Module URCP.
+  Import FlambdaReaperUnboxingRefinesCallsProofs.
+  Abbreviation rebuild_unbox_modes_with_refines_cc_never2_gen :=
+    rebuild_unbox_modes_with_refines_cc_never2_gen (only parsing).
+End URCP.
+Module URHP.
+  Import FlambdaReaperUnboxingRefinesHeapProofs.
+  Abbreviation refines_up_to_heap_refines :=
+    refines_up_to_heap_refines (only parsing).
+End URHP.
+Module CCP.
+  Import FlambdaReaperCallingConventionsProofs.
+  Abbreviation rebuild_cc_refines_up_to_heap_local :=
+    rebuild_cc_refines_up_to_heap_local (only parsing).
+End CCP.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation subkinds_of_context_unused :=
+    subkinds_of_context_unused (only parsing).
+  Abbreviation subkinds_of_context_conts :=
+    subkinds_of_context_conts (only parsing).
+  Abbreviation rebuild_cc_with_types_refines_observably_local :=
+    rebuild_cc_with_types_refines_observably_local (only parsing).
+  Abbreviation rebuild_cc_with_types_refines_up_to_heap_local :=
+    rebuild_cc_with_types_refines_up_to_heap_local (only parsing).
+End TP.
+Module URR1.
+  Import FlambdaReaperUnboxingRefinesReachProofs.
+  Abbreviation closure_reach := closure_reach (only parsing).
+End URR1.
+Module URR2.
+  Import FlambdaReaperUnboxingRefinesReach2Proofs.
+  Abbreviation run_flows_called2 := run_flows_called2 (only parsing).
+  Abbreviation partial_reach := partial_reach (only parsing).
+End URR2.
+Module URO2.
+  Import FlambdaReaperUnboxingRefinesOver2Proofs.
+  Abbreviation run_over_used := run_over_used (only parsing).
+  Abbreviation step_over_ok_mono := step_over_ok_mono (only parsing).
+  Abbreviation over_used_reach := over_used_reach (only parsing).
+End URO2.
+Module URR3.
+  Import FlambdaReaperUnboxingRefinesReach3Proofs.
+  Abbreviation run_rem_used := run_rem_used (only parsing).
+  Abbreviation step_rem_ok_mono := step_rem_ok_mono (only parsing).
+  Abbreviation rem_used_reach := rem_used_reach (only parsing).
+End URR3.
+Module N2P.
+  Import FlambdaReaperUnboxingRefinesNever2Proofs.
+  Abbreviation unit_never2_covered := unit_never2_covered (only parsing).
+  Abbreviation rebuild_unbox_nr_ind2_refines_cc_gen :=
+    rebuild_unbox_nr_ind2_refines_cc_gen (only parsing).
+End N2P.
 
 (* ======================================================================== *)
 (* With types                                                               *)

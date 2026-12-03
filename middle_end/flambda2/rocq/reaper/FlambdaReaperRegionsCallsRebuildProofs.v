@@ -57,8 +57,17 @@ From OxCamlFlambda2 Require FlambdaPrimitiveProofs FlambdaReaperFlowProofs
   FlambdaReaperUnboxingRefinesProofs FlambdaReaperUnboxingRefinesCallsProofs.
 Import ListNotations.
 
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module RCP := FlambdaReaperUnboxingRefinesCallsProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation unboxed_field_rec := unboxed_field_rec (only parsing).
+  Abbreviation node_eqb_decides := node_eqb_decides (only parsing).
+End URP.
+Module RCP.
+  Import FlambdaReaperUnboxingRefinesCallsProofs.
+  Abbreviation rename_ok := rename_ok (only parsing).
+End RCP.
 
 (* ======================================================================== *)
 (* The parameters of a wrapper                                              *)

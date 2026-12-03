@@ -74,12 +74,43 @@ From OxCamlFlambda2 Require FlambdaReaperCallingConventionsSpec
   FlambdaReaperUnboxingRefinesUnitFlowProofs FlambdaReaperTypesProofs.
 Import ListNotations.
 
-Module URCP := FlambdaReaperUnboxingRefinesCallsProofs.
-Module URHP := FlambdaReaperUnboxingRefinesHeapProofs.
-Module CCP := FlambdaReaperCallingConventionsProofs.
-Module TP := FlambdaReaperTypesProofs.
-Module URNP := FlambdaReaperUnboxingRefinesNeverProofs.
-Module UFP := FlambdaReaperUnboxingRefinesUnitFlowProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module URCP.
+  Import FlambdaReaperUnboxingRefinesCallsProofs.
+  Abbreviation rebuild_unbox_modes_with_refines_cc_gen :=
+    rebuild_unbox_modes_with_refines_cc_gen (only parsing).
+End URCP.
+Module URHP.
+  Import FlambdaReaperUnboxingRefinesHeapProofs.
+  Abbreviation refines_up_to_heap_refines :=
+    refines_up_to_heap_refines (only parsing).
+End URHP.
+Module CCP.
+  Import FlambdaReaperCallingConventionsProofs.
+  Abbreviation rebuild_cc_refines_up_to_heap_local :=
+    rebuild_cc_refines_up_to_heap_local (only parsing).
+End CCP.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation subkinds_of_context_unused :=
+    subkinds_of_context_unused (only parsing).
+  Abbreviation subkinds_of_context_conts :=
+    subkinds_of_context_conts (only parsing).
+  Abbreviation rebuild_cc_with_types_refines_up_to_heap_local :=
+    rebuild_cc_with_types_refines_up_to_heap_local (only parsing).
+  Abbreviation rebuild_unbox_nr_ind_with_types_cc_gen :=
+    rebuild_unbox_nr_ind_with_types_cc_gen (only parsing).
+End TP.
+Module URNP.
+  Import FlambdaReaperUnboxingRefinesNeverProofs.
+  Abbreviation rebuild_unbox_nr_ind_refines_cc_gen :=
+    rebuild_unbox_nr_ind_refines_cc_gen (only parsing).
+End URNP.
+Module UFP.
+  Import FlambdaReaperUnboxingRefinesUnitFlowProofs.
+  Abbreviation unit_never_covered := unit_never_covered (only parsing).
+End UFP.
 
 (* ======================================================================== *)
 (* Against the change of calling conventions                                *)

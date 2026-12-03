@@ -62,13 +62,53 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs FlambdaReaperTypesProofs
 From OxCamlFlambda2 Require FlambdaReaperUnboxingFuelProofs.
 Import ListNotations.
 
-Module UFP := FlambdaReaperUnboxingFuelProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module UFP.
+  Import FlambdaReaperUnboxingFuelProofs.
+  Abbreviation changed_representations_depth :=
+    changed_representations_depth (only parsing).
+End UFP.
 
-Module TP := FlambdaReaperTypesProofs.
-Module TTP := FlambdaReaperTypesTraversalProofs.
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module FP := FlambdaReaperFlowProofs.
-Module TUP := FlambdaReaperTypesTraversalUnaliasedProofs.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation node_eqb_decides := node_eqb_decides (only parsing).
+  Abbreviation least_closed_tables := least_closed_tables (only parsing).
+End TP.
+Module TTP.
+  Import FlambdaReaperTypesTraversalProofs.
+  Abbreviation rename_nodup := rename_nodup (only parsing).
+  Abbreviation in_new := in_new (only parsing).
+  Abbreviation function_slots_of_sets_traversal :=
+    function_slots_of_sets_traversal (only parsing).
+  Abbreviation function_slots_mutual_traversal :=
+    function_slots_mutual_traversal (only parsing).
+  Abbreviation changed_closures_one_allocation_unaliased :=
+    changed_closures_one_allocation_unaliased (only parsing).
+  Abbreviation rinv_fold := rinv_fold (only parsing).
+  Abbreviation sfs_iff := sfs_iff (only parsing).
+End TTP.
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation leaf_variables := leaf_variables (only parsing).
+  Abbreviation mk_unboxed_fields_fresh :=
+    mk_unboxed_fields_fresh (only parsing).
+End URP.
+Module FP.
+  Import FlambdaReaperFlowProofs.
+  Abbreviation expr_handler_ind := expr_handler_ind (only parsing).
+  Abbreviation expr_edges := expr_edges (only parsing).
+  Abbreviation named_edges := named_edges (only parsing).
+  Abbreviation binding_edges := binding_edges (only parsing).
+  Abbreviation code_edges := code_edges (only parsing).
+  Abbreviation handler_edges := handler_edges (only parsing).
+  Abbreviation traverse_unit_facts := traverse_unit_facts (only parsing).
+End FP.
+Module TUP.
+  Import FlambdaReaperTypesTraversalUnaliasedProofs.
+  Abbreviation closures_unaliased_traversal :=
+    closures_unaliased_traversal (only parsing).
+End TUP.
 
 (* ======================================================================== *)
 (* The representations, for any tables                                      *)
@@ -650,7 +690,15 @@ Qed.
 (* The refinement                                                           *)
 (* ======================================================================== *)
 
-Module RCP := FlambdaReaperUnboxingRefinesClosuresProofs.
+Module RCP.
+  Import FlambdaReaperUnboxingRefinesClosuresProofs.
+  Abbreviation rebuild_repr_fixed_refines_cc_never_returns :=
+    rebuild_repr_fixed_refines_cc_never_returns (only parsing).
+  Abbreviation rebuild_repr_fixed_observably_never_returns :=
+    rebuild_repr_fixed_observably_never_returns (only parsing).
+  Abbreviation rebuild_repr_fixed_local_never_returns :=
+    rebuild_repr_fixed_local_never_returns (only parsing).
+End RCP.
 
 Theorem rebuild_repr_frag_refines_cc : rebuild_repr_frag_refines_cc_statement.
 Proof.

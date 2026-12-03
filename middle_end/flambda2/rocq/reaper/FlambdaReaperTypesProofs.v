@@ -191,8 +191,17 @@ From OxCamlFlambda2 Require FlambdaReaperUnboxingFuelSpec
   FlambdaReaperUnboxingFuelProofs.
 Import ListNotations.
 
-Module UF := FlambdaReaperUnboxingFuelSpec.
-Module UFP := FlambdaReaperUnboxingFuelProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module UF.
+  Import FlambdaReaperUnboxingFuelSpec.
+  Abbreviation unboxing_depth := unboxing_depth (only parsing).
+End UF.
+Module UFP.
+  Import FlambdaReaperUnboxingFuelProofs.
+  Abbreviation changed_representations_depth :=
+    changed_representations_depth (only parsing).
+End UFP.
 
 (* ======================================================================== *)
 (* Sets of nodes                                                            *)
@@ -4451,9 +4460,80 @@ Proof. split; vm_compute; reflexivity. Qed.
 (* Unboxed parameters and results                                           *)
 (* ======================================================================== *)
 
-Module U := FlambdaReaperUnboxing.
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module UCS := FlambdaReaperUnboxingRefinesCallsSpec.
+Module U.
+  Import FlambdaReaperUnboxing.
+  Abbreviation has_to_be_unboxed := has_to_be_unboxed (only parsing).
+  Abbreviation unboxed_fields := unboxed_fields (only parsing).
+  Abbreviation unboxed_fields_of_names :=
+    unboxed_fields_of_names (only parsing).
+  Abbreviation name_unboxed_fields := name_unboxed_fields (only parsing).
+  Abbreviation field_use := field_use (only parsing).
+  Abbreviation Unboxed := Unboxed (only parsing).
+  Abbreviation mk_unboxed_fields := mk_unboxed_fields (only parsing).
+  Abbreviation Use_known := Use_known (only parsing).
+  Abbreviation get_fields := get_fields (only parsing).
+  Abbreviation add_usages_through_function_slots :=
+    add_usages_through_function_slots (only parsing).
+  Abbreviation get_direct_usages := get_direct_usages (only parsing).
+  Abbreviation is_block_like_field := is_block_like_field (only parsing).
+  Abbreviation usages_through_function_slots :=
+    usages_through_function_slots (only parsing).
+  Abbreviation sort_fields := sort_fields (only parsing).
+  Abbreviation Use_unknown := Use_unknown (only parsing).
+  Abbreviation unboxed_field := unboxed_field (only parsing).
+  Abbreviation field_kind := field_kind (only parsing).
+  Abbreviation bound_code_my_closures := bound_code_my_closures (only parsing).
+  Abbreviation unit_unboxed_fields := unit_unboxed_fields (only parsing).
+  Abbreviation Not_unboxed := Not_unboxed (only parsing).
+  Abbreviation has_constructor := has_constructor (only parsing).
+  Abbreviation uses_of := uses_of (only parsing).
+  Abbreviation sourced_by := sourced_by (only parsing).
+  Abbreviation read_into_any_usage := read_into_any_usage (only parsing).
+  Abbreviation read_into := read_into (only parsing).
+  Abbreviation field_used_top := field_used_top (only parsing).
+  Abbreviation field_used_as := field_used_as (only parsing).
+  Abbreviation get_fields_of_constructors :=
+    get_fields_of_constructors (only parsing).
+  Abbreviation closure_repr := closure_repr (only parsing).
+  Abbreviation cr_fields := cr_fields (only parsing).
+  Abbreviation current_slot := current_slot (only parsing).
+  Abbreviation rename_function_decls := rename_function_decls (only parsing).
+  Abbreviation rename_function_slot := rename_function_slot (only parsing).
+  Abbreviation cr_function_slots := cr_function_slots (only parsing).
+  Abbreviation fields_leaves := fields_leaves (only parsing).
+  Abbreviation cr_current := cr_current (only parsing).
+  Abbreviation changed_representations :=
+    changed_representations (only parsing).
+  Abbreviation set_function_slots := set_function_slots (only parsing).
+  Abbreviation rename_slots := rename_slots (only parsing).
+  Abbreviation Closure_repr := Closure_repr (only parsing).
+  Abbreviation check_dominated := check_dominated (only parsing).
+  Abbreviation unit_changed_representations :=
+    unit_changed_representations (only parsing).
+End U.
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation sort_fields_in := sort_fields_in (only parsing).
+  Abbreviation dedup_in := dedup_in (only parsing).
+  Abbreviation dedup_in_r := dedup_in_r (only parsing).
+  Abbreviation unboxed_field_rec := unboxed_field_rec (only parsing).
+  Abbreviation get_fields_in := get_fields_in (only parsing).
+  Abbreviation field_eqb_decides := field_eqb_decides (only parsing).
+  Abbreviation unboxed_fields_of_names_in :=
+    unboxed_fields_of_names_in (only parsing).
+  Abbreviation get_direct_usages_in := get_direct_usages_in (only parsing).
+  Abbreviation sort_fields_in_r := sort_fields_in_r (only parsing).
+  Abbreviation mk_unboxed_fields_in := mk_unboxed_fields_in (only parsing).
+  Abbreviation rebuild_unbox_with_refines_rebuild :=
+    rebuild_unbox_with_refines_rebuild (only parsing).
+  Abbreviation refines_observably_refines :=
+    refines_observably_refines (only parsing).
+End URP.
+Module UCS.
+  Import FlambdaReaperUnboxingRefinesCallsSpec.
+  Abbreviation check_unboxed_uses := check_unboxed_uses (only parsing).
+  Abbreviation fields_paths := fields_paths (only parsing).
+End UCS.
 
 Section Unboxing_facts.
 
@@ -6186,7 +6266,47 @@ Qed.
 (* From the relation of the simulation to [statics_rebuilt]                 *)
 (* ------------------------------------------------------------------------ *)
 
-Module RP := FlambdaReaperRebuildProofs.
+Module RP.
+  Import FlambdaReaperRebuildProofs.
+  Abbreviation rel := rel (only parsing).
+  Abbreviation slot_rel := slot_rel (only parsing).
+  Abbreviation sites_exact := sites_exact (only parsing).
+  Abbreviation slots_related := slots_related (only parsing).
+  Abbreviation slots_related_iff := slots_related_iff (only parsing).
+  Abbreviation flat_map_nil_iff := flat_map_nil_iff (only parsing).
+  Abbreviation fields_related := fields_related (only parsing).
+  Abbreviation exit_statics_rel := exit_statics_rel (only parsing).
+  Abbreviation statics_no_location := statics_no_location (only parsing).
+  Abbreviation no_location_iff := no_location_iff (only parsing).
+  Abbreviation static_other_rel := static_other_rel (only parsing).
+  Abbreviation closures_exact := closures_exact (only parsing).
+  Abbreviation rebuild_exit_statics_local :=
+    rebuild_exit_statics_local (only parsing).
+  Abbreviation statics_rel := statics_rel (only parsing).
+  Abbreviation statics_sourced := statics_sourced (only parsing).
+  Abbreviation rel_kind := rel_kind (only parsing).
+  Abbreviation types_sound_all := types_sound_all (only parsing).
+  Abbreviation types_sound := types_sound (only parsing).
+  Abbreviation sim := sim (only parsing).
+  Abbreviation conts_table_ok := conts_table_ok (only parsing).
+  Abbreviation rebuild_with_refines_local :=
+    rebuild_with_refines_local (only parsing).
+  Abbreviation rebuild_with_refines_up_to_heap_local :=
+    rebuild_with_refines_up_to_heap_local (only parsing).
+  Abbreviation calls_kinded := calls_kinded (only parsing).
+  Abbreviation calls_kinded_of_results :=
+    calls_kinded_of_results (only parsing).
+  Abbreviation exits_rel_heap := exits_rel_heap (only parsing).
+  Abbreviation rebuild_cc_with_refines_checked_local :=
+    rebuild_cc_with_refines_checked_local (only parsing).
+  Abbreviation any_kind_arguments_checked :=
+    any_kind_arguments_checked (only parsing).
+  Abbreviation exits_rel_flow := exits_rel_flow (only parsing).
+  Abbreviation rebuild_with_refines_checked_local :=
+    rebuild_with_refines_checked_local (only parsing).
+  Abbreviation static_constants_any_kind_arguments :=
+    static_constants_any_kind_arguments (only parsing).
+End RP.
 
 Section Exit.
 
@@ -12839,7 +12959,16 @@ Proof.
 Qed.
 
 From OxCamlFlambda2 Require FlambdaReaperCallingConventionsProofs.
-Module CCP := FlambdaReaperCallingConventionsProofs.
+Module CCP.
+  Import FlambdaReaperCallingConventionsProofs.
+  Abbreviation traverse_witness_code_ids :=
+    traverse_witness_code_ids (only parsing).
+  Abbreviation check_cc_closed_sound := check_cc_closed_sound (only parsing).
+  Abbreviation check_apply_widgets_sound :=
+    check_apply_widgets_sound (only parsing).
+  Abbreviation check_witness_code_ids_sound :=
+    check_witness_code_ids_sound (only parsing).
+End CCP.
 
 Theorem rebuild_cc_with_types_refines_up_to_heap_local :
   rebuild_cc_with_types_refines_up_to_heap_local_statement.
@@ -12871,7 +13000,13 @@ Qed.
 (* ======================================================================== *)
 
 From OxCamlFlambda2 Require FlambdaReaperUnboxingRefinesHeapProofs.
-Module URHP := FlambdaReaperUnboxingRefinesHeapProofs.
+Module URHP.
+  Import FlambdaReaperUnboxingRefinesHeapProofs.
+  Abbreviation rebuild_unbox_with_refines_rebuild_heap :=
+    rebuild_unbox_with_refines_rebuild_heap (only parsing).
+  Abbreviation refines_up_to_heap_refines :=
+    refines_up_to_heap_refines (only parsing).
+End URHP.
 
 (* The rebuild with unboxing with types refines the rebuild with types
    without unboxing for any rewriting
@@ -13026,7 +13161,13 @@ Qed.
 (* ======================================================================== *)
 
 From OxCamlFlambda2 Require FlambdaReaperUnboxingRefinesCallsProofs.
-Module URCP := FlambdaReaperUnboxingRefinesCallsProofs.
+Module URCP.
+  Import FlambdaReaperUnboxingRefinesCallsProofs.
+  Abbreviation rebuild_unbox_modes_with_refines_cc :=
+    rebuild_unbox_modes_with_refines_cc (only parsing).
+  Abbreviation rebuild_unbox_modes_with_refines_cc_never_gen :=
+    rebuild_unbox_modes_with_refines_cc_never_gen (only parsing).
+End URCP.
 
 (* The rewriting of the reaper with types states nothing of a node with no
    use: the metadata of such a node erases. *)
@@ -13162,7 +13303,11 @@ Proof.
 Qed.
 
 From OxCamlFlambda2 Require FlambdaReaperUnboxingRefinesClosuresProofs.
-Module URRP := FlambdaReaperUnboxingRefinesClosuresProofs.
+Module URRP.
+  Import FlambdaReaperUnboxingRefinesClosuresProofs.
+  Abbreviation rebuild_repr_modes_with_refines_cc :=
+    rebuild_repr_modes_with_refines_cc (only parsing).
+End URRP.
 
 Theorem rebuild_repr_fixed_with_types_refines_cc_nr :
   rebuild_repr_fixed_with_types_refines_cc_nr_statement.
@@ -13210,10 +13355,27 @@ From OxCamlFlambda2 Require FlambdaReaperUnboxingRefinesReachProofs
   FlambdaReaperUnboxingRefinesReach2Proofs
   FlambdaReaperUnboxingRefinesOver2Proofs
   FlambdaReaperUnboxingRefinesReach3Proofs FlambdaReaperLocalFieldsProofs.
-Module URR1 := FlambdaReaperUnboxingRefinesReachProofs.
-Module URR2 := FlambdaReaperUnboxingRefinesReach2Proofs.
-Module URO2 := FlambdaReaperUnboxingRefinesOver2Proofs.
-Module URR3 := FlambdaReaperUnboxingRefinesReach3Proofs.
+Module URR1.
+  Import FlambdaReaperUnboxingRefinesReachProofs.
+  Abbreviation closure_reach := closure_reach (only parsing).
+End URR1.
+Module URR2.
+  Import FlambdaReaperUnboxingRefinesReach2Proofs.
+  Abbreviation run_flows_called2 := run_flows_called2 (only parsing).
+  Abbreviation partial_reach := partial_reach (only parsing).
+End URR2.
+Module URO2.
+  Import FlambdaReaperUnboxingRefinesOver2Proofs.
+  Abbreviation run_over_used := run_over_used (only parsing).
+  Abbreviation step_over_ok_mono := step_over_ok_mono (only parsing).
+  Abbreviation over_used_reach := over_used_reach (only parsing).
+End URO2.
+Module URR3.
+  Import FlambdaReaperUnboxingRefinesReach3Proofs.
+  Abbreviation run_rem_used := run_rem_used (only parsing).
+  Abbreviation step_rem_ok_mono := step_rem_ok_mono (only parsing).
+  Abbreviation rem_used_reach := rem_used_reach (only parsing).
+End URR3.
 
 (* As FlambdaReaperUnboxingRefinesNeverProofs.rebuild_unbox_nr_ind_refines_cc,
    whose proof this repeats with the first rebuilt unit with types. *)
@@ -13373,7 +13535,10 @@ Proof.
 Qed.
 
 From OxCamlFlambda2 Require FlambdaReaperUnboxingRefinesUnitFlowProofs.
-Module URUF := FlambdaReaperUnboxingRefinesUnitFlowProofs.
+Module URUF.
+  Import FlambdaReaperUnboxingRefinesUnitFlowProofs.
+  Abbreviation unit_never_covered := unit_never_covered (only parsing).
+End URUF.
 
 Theorem rebuild_unbox_unit_never_with_types_refines_cc :
   rebuild_unbox_unit_never_with_types_refines_cc_statement.

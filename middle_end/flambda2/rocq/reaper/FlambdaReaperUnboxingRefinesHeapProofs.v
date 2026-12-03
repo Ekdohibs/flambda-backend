@@ -61,7 +61,93 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs
   FlambdaHeapProofs.
 Import ListNotations.
 
-Module URP := FlambdaReaperUnboxingRefinesProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation named_plain := named_plain (only parsing).
+  Abbreviation alloc_entry := alloc_entry (only parsing).
+  Abbreviation params_rel := params_rel (only parsing).
+  Abbreviation args_rel := args_rel (only parsing).
+  Abbreviation ac_rel := ac_rel (only parsing).
+  Abbreviation env_rel := env_rel (only parsing).
+  Abbreviation sks_follow := sks_follow (only parsing).
+  Abbreviation plain_simple_eval := plain_simple_eval (only parsing).
+  Abbreviation plain_simples_eval := plain_simples_eval (only parsing).
+  Abbreviation named_plain_eval := named_plain_eval (only parsing).
+  Abbreviation named_plain_exec := named_plain_exec (only parsing).
+  Abbreviation local_bindings_eval := local_bindings_eval (only parsing).
+  Abbreviation env_rel_bind := env_rel_bind (only parsing).
+  Abbreviation env_rel_empty := env_rel_empty (only parsing).
+  Abbreviation env_rel_bind_fields := env_rel_bind_fields (only parsing).
+  Abbreviation lets_case := lets_case (only parsing).
+  Abbreviation params_rel_nil_inv := params_rel_nil_inv (only parsing).
+  Abbreviation params_rel_cons_inv := params_rel_cons_inv (only parsing).
+  Abbreviation params_rel_none_inv := params_rel_none_inv (only parsing).
+  Abbreviation params_rel_some_inv := params_rel_some_inv (only parsing).
+  Abbreviation args_rel_nil_inv := args_rel_nil_inv (only parsing).
+  Abbreviation alloc_entries_variables :=
+    alloc_entries_variables (only parsing).
+  Abbreviation bind_args_follow := bind_args_follow (only parsing).
+  Abbreviation find_arm_rel := find_arm_rel (only parsing).
+  Abbreviation kept_simple := kept_simple (only parsing).
+  Abbreviation field_kept := field_kept (only parsing).
+  Abbreviation plain_rebuild := plain_rebuild (only parsing).
+  Abbreviation unbox_rebuild := unbox_rebuild (only parsing).
+  Abbreviation shape_of_param := shape_of_param (only parsing).
+  Abbreviation K_of := K_of (only parsing).
+  Abbreviation decision_match := decision_match (only parsing).
+  Abbreviation conts_match := conts_match (only parsing).
+  Abbreviation plain_not_bound := plain_not_bound (only parsing).
+  Abbreviation rewrite_simple_u := rewrite_simple_u (only parsing).
+  Abbreviation rewrite_simple_plain := rewrite_simple_plain (only parsing).
+  Abbreviation rewrite_simples_plain := rewrite_simples_plain (only parsing).
+  Abbreviation rebuild_fields_u := rebuild_fields_u (only parsing).
+  Abbreviation rebuild_fields_plain := rebuild_fields_plain (only parsing).
+  Abbreviation rebuild_fields_nth := rebuild_fields_nth (only parsing).
+  Abbreviation named_plain_u := named_plain_u (only parsing).
+  Abbreviation named_plain_rebuilt := named_plain_rebuilt (only parsing).
+  Abbreviation kinds_env_kept := kinds_env_kept (only parsing).
+  Abbreviation kept_rewrite := kept_rewrite (only parsing).
+  Abbreviation bind_boxed_number_lets := bind_boxed_number_lets (only parsing).
+  Abbreviation params_to_keep_length := params_to_keep_length (only parsing).
+  Abbreviation get_args_decided := get_args_decided (only parsing).
+  Abbreviation unboxed_binding_cases := unboxed_binding_cases (only parsing).
+  Abbreviation plain_binding_cases := plain_binding_cases (only parsing).
+  Abbreviation rewrite_simple_kinds := rewrite_simple_kinds (only parsing).
+  Abbreviation rebuild_fields_kinds := rebuild_fields_kinds (only parsing).
+  Abbreviation rebuild_named_kinds := rebuild_named_kinds (only parsing).
+  Abbreviation conts_match_lookup := conts_match_lookup (only parsing).
+  Abbreviation unboxed_args_pairs := unboxed_args_pairs (only parsing).
+  Abbreviation get_args_rel := get_args_rel (only parsing).
+  Abbreviation rewrite_apply_cont_rel := rewrite_apply_cont_rel (only parsing).
+  Abbreviation params_rel_handler := params_rel_handler (only parsing).
+  Abbreviation handler_match := handler_match (only parsing).
+  Abbreviation conts_match_rec := conts_match_rec (only parsing).
+  Abbreviation bind_block_fields_lets2 :=
+    bind_block_fields_lets2 (only parsing).
+  Abbreviation ac_rel_conts := ac_rel_conts (only parsing).
+  Abbreviation rebuild_let_u_plain := rebuild_let_u_plain (only parsing).
+  Abbreviation plain_rebuild_let_static :=
+    plain_rebuild_let_static (only parsing).
+  Abbreviation unbox_rebuild_let_static :=
+    unbox_rebuild_let_static (only parsing).
+  Abbreviation plain_rebuild_let_cont := plain_rebuild_let_cont (only parsing).
+  Abbreviation unbox_rebuild_let_cont := unbox_rebuild_let_cont (only parsing).
+  Abbreviation plain_rebuild_let_cont_rec :=
+    plain_rebuild_let_cont_rec (only parsing).
+  Abbreviation unbox_rebuild_let_cont_rec :=
+    unbox_rebuild_let_cont_rec (only parsing).
+  Abbreviation plain_rebuild_handler := plain_rebuild_handler (only parsing).
+  Abbreviation unbox_rebuild_handler := unbox_rebuild_handler (only parsing).
+  Abbreviation local_bindings_rebuilt := local_bindings_rebuilt (only parsing).
+  Abbreviation unbox_handler_metadata := unbox_handler_metadata (only parsing).
+  Abbreviation hm_kept_handler_metadata :=
+    hm_kept_handler_metadata (only parsing).
+  Abbreviation hm_unbox_handler_metadata :=
+    hm_unbox_handler_metadata (only parsing).
+  Abbreviation handler_sks_follow := handler_sks_follow (only parsing).
+End URP.
 
 (* ======================================================================== *)
 (* Terms related by local unboxing, with the heap                           *)

@@ -67,10 +67,25 @@ From OxCamlFlambda2 Require FlambdaReaperUnboxingRefinesCallsSimProofs
   FlambdaReaperTypes FlambdaReaperTypesSpec FlambdaReaperTypesProofs.
 Import ListNotations.
 
-Module CSP := FlambdaReaperUnboxingRefinesCallsSimProofs.
-Module RCP := FlambdaReaperUnboxingRefinesClosuresProofs.
-Module ROP := FlambdaReaperUnboxingRefinesClosuresOverProofs.
-Module TP := FlambdaReaperTypesProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RCP.
+  Import FlambdaReaperUnboxingRefinesClosuresProofs.
+  Abbreviation repr_over_within_params_unit :=
+    repr_over_within_params_unit (only parsing).
+  Abbreviation rebuild_repr_params_modes_with_refines_cc :=
+    rebuild_repr_params_modes_with_refines_cc (only parsing).
+  Abbreviation no_local_slots := no_local_slots (only parsing).
+End RCP.
+Module ROP.
+  Import FlambdaReaperUnboxingRefinesClosuresOverProofs.
+  Abbreviation first_flow_o := first_flow_o (only parsing).
+End ROP.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation rebuild_cc_with_types_refines_observably_local :=
+    rebuild_cc_with_types_refines_observably_local (only parsing).
+End TP.
 
 (* ======================================================================== *)
 (* The statements                                                           *)

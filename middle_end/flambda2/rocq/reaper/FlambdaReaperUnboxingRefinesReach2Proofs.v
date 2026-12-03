@@ -450,7 +450,13 @@ Qed.
 (* Example                                                                  *)
 (* ======================================================================== *)
 
-Module UE := FlambdaReaperUnboxing.Examples.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module UE.
+  Import FlambdaReaperUnboxing.Examples.
+  Abbreviation interface := interface (only parsing).
+  Abbreviation no_local := no_local (only parsing).
+End UE.
 
 Theorem flow2_example : flow2_example_statement.
 Proof.

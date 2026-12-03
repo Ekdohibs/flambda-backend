@@ -52,9 +52,21 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs
   FlambdaReaperRegionsRebuildProofs FlambdaReaperRegionsTraverseProofs.
 Import ListNotations.
 
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module UF := FlambdaReaperUnboxingFuelSpec.
-Module UFP := FlambdaReaperUnboxingFuelProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation note_simple_facts := note_simple_facts (only parsing).
+  Abbreviation fresh_list_facts := fresh_list_facts (only parsing).
+  Abbreviation note_simples_facts := note_simples_facts (only parsing).
+  Abbreviation unboxed_field_rec := unboxed_field_rec (only parsing).
+  Abbreviation get_fields_in := get_fields_in (only parsing).
+  Abbreviation field_step := field_step (only parsing).
+  Abbreviation mk_unboxed_fields_nil := mk_unboxed_fields_nil (only parsing).
+  Abbreviation mk_unboxed_fields_cons := mk_unboxed_fields_cons (only parsing).
+  Abbreviation unboxed_fields_of_names_in :=
+    unboxed_fields_of_names_in (only parsing).
+End URP.
 
 (* ======================================================================== *)
 (* The fields that the graph reads                                          *)

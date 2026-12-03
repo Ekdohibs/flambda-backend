@@ -66,50 +66,44 @@ From OxCamlFlambda2Types Require Import FlambdaTypeGrammar
 From OxCamlFlambda2Types Require FlambdaTypeMeaningBoolProofs.
 Import ListNotations.
 
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
 Module TP.
-  Notation metadata_for_name_at :=
-    FlambdaReaperTypesProofs.metadata_for_name_at (only parsing).
-  Notation fixes_sound := FlambdaReaperTypesProofs.fixes_sound (only parsing).
-  Notation all_fixes_sound :=
-    FlambdaReaperTypesProofs.all_fixes_sound (only parsing).
-  Notation landed_fixes_sound :=
-    FlambdaReaperTypesProofs.landed_fixes_sound (only parsing).
+  Import FlambdaReaperTypesProofs.
+  Abbreviation metadata_for_name_at := metadata_for_name_at (only parsing).
+  Abbreviation fixes_sound := fixes_sound (only parsing).
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
 End TP.
 Module CP.
-  Notation least_with_checks :=
-    FlambdaReaperTypesCallsProofs.least_with_checks (only parsing).
+  Import FlambdaReaperTypesCallsProofs.
+  Abbreviation least_with_checks := least_with_checks (only parsing).
 End CP.
 Module LP.
-  Notation cc_hyps := FlambdaReaperTypesLooseProofs.cc_hyps (only parsing).
-  Notation cc_hyps_plain :=
-    FlambdaReaperTypesLooseProofs.cc_hyps_plain (only parsing).
-  Notation plain_is_cc :=
-    FlambdaReaperTypesLooseProofs.plain_is_cc (only parsing).
-  Notation cc_hyps_checked :=
-    FlambdaReaperTypesLooseProofs.cc_hyps_checked (only parsing).
+  Import FlambdaReaperTypesLooseProofs.
+  Abbreviation cc_hyps := cc_hyps (only parsing).
+  Abbreviation cc_hyps_plain := cc_hyps_plain (only parsing).
+  Abbreviation plain_is_cc := plain_is_cc (only parsing).
+  Abbreviation cc_hyps_checked := cc_hyps_checked (only parsing).
 End LP.
 Module PP.
-  Notation least_local_with :=
-    FlambdaReaperTypesParamsProofs.least_local_with (only parsing).
-  Notation params_aliased_at :=
-    FlambdaReaperTypesParamsProofs.params_aliased_at (only parsing).
-  Notation param_has_usage :=
-    FlambdaReaperTypesParamsProofs.param_has_usage (only parsing).
-  Notation may_come_from_param :=
-    FlambdaReaperTypesParamsProofs.may_come_from_param (only parsing).
+  Import FlambdaReaperTypesParamsProofs.
+  Abbreviation least_local_with := least_local_with (only parsing).
+  Abbreviation params_aliased_at := params_aliased_at (only parsing).
+  Abbreviation param_has_usage := param_has_usage (only parsing).
+  Abbreviation may_come_from_param := may_come_from_param (only parsing).
 End PP.
 Module CHP.
-  Notation cc_states_heap :=
-    FlambdaReaperTypesCallsHeapProofs.cc_states_heap (only parsing).
-  Notation no_static_sets :=
-    FlambdaReaperTypesCallsHeapProofs.no_static_sets (only parsing).
-  Notation calls_heap_types_example :=
-    FlambdaReaperTypesCallsHeapProofs.calls_heap_types_example (only parsing).
+  Import FlambdaReaperTypesCallsHeapProofs.
+  Abbreviation cc_states_heap := cc_states_heap (only parsing).
+  Abbreviation no_static_sets := no_static_sets (only parsing).
+  Abbreviation calls_heap_types_example :=
+    calls_heap_types_example (only parsing).
 End CHP.
 Module RH.
-  Notation rewrite_result_type_at_sound_heap :=
-    FlambdaReaperTypesReturnsHeapProofs.rewrite_result_type_at_sound_heap
-    (only parsing).
+  Import FlambdaReaperTypesReturnsHeapProofs.
+  Abbreviation rewrite_result_type_at_sound_heap :=
+    rewrite_result_type_at_sound_heap (only parsing).
 End RH.
 
 (* ======================================================================== *)

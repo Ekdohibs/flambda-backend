@@ -64,14 +64,53 @@ From OxCamlFlambda2Types Require Import FlambdaTypeGrammar
   FlambdaTypingEnvSpec FlambdaTypingEnvProofs.
 Import ListNotations.
 
-Module TP := FlambdaReaperTypesProofs.
-Module CP := FlambdaReaperTypesCallsProofs.
-Module RT := FlambdaReaperTypesReturnsProofs.
-Module U := FlambdaReaperUnboxing.
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module UCS := FlambdaReaperUnboxingRefinesCallsSpec.
-Module SIM := FlambdaReaperUnboxingRefinesCallsSimProofs.
-Module UF := FlambdaReaperUnboxingFuelSpec.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation metadata_for_name_at := metadata_for_name_at (only parsing).
+  Abbreviation fixes_sound := fixes_sound (only parsing).
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
+  Abbreviation rewrite_unboxed_result_type_sound_at :=
+    rewrite_unboxed_result_type_sound_at (only parsing).
+End TP.
+Module CP.
+  Import FlambdaReaperTypesCallsProofs.
+  Abbreviation least_with_checks := least_with_checks (only parsing).
+  Abbreviation calls_states := calls_states (only parsing).
+  Abbreviation unit_premises_used := unit_premises_used (only parsing).
+  Abbreviation type_satisfied_values_only :=
+    type_satisfied_values_only (only parsing).
+  Abbreviation values_only := values_only (only parsing).
+End CP.
+Module RT.
+  Import FlambdaReaperTypesReturnsProofs.
+  Abbreviation return_alias := return_alias (only parsing).
+  Abbreviation rebuilt_value_alias := rebuilt_value_alias (only parsing).
+  Abbreviation rewrite_result_type_at_sound_in :=
+    rewrite_result_type_at_sound_in (only parsing).
+End RT.
+Module U.
+  Import FlambdaReaperUnboxing.
+  Abbreviation unboxed_fields := unboxed_fields (only parsing).
+  Abbreviation unboxed_field_pairs := unboxed_field_pairs (only parsing).
+  Abbreviation Unboxed := Unboxed (only parsing).
+  Abbreviation bound_code_my_closures := bound_code_my_closures (only parsing).
+End U.
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation fields_hold := fields_hold (only parsing).
+End URP.
+Module UCS.
+  Import FlambdaReaperUnboxingRefinesCallsSpec.
+  Abbreviation fields_paths := fields_paths (only parsing).
+  Abbreviation ufield_paths := ufield_paths (only parsing).
+End UCS.
+Module SIM.
+  Import FlambdaReaperUnboxingRefinesCallsSimProofs.
+  Abbreviation pairs_paths := pairs_paths (only parsing).
+End SIM.
 
 (* ======================================================================== *)
 (* The flow at a return                                                     *)

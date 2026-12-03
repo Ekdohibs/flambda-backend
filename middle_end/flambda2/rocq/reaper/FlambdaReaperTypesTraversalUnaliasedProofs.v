@@ -62,11 +62,82 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs FlambdaReaperLeastProofs
   FlambdaReaperClosuresExactProofs FlambdaReaperTypesTraversalProofs.
 Import ListNotations.
 
-Module CE := FlambdaReaperClosuresExactProofs.
-Module KW := FlambdaReaperWrapperAutoProofs.KnownWitnesses.
-Module AW := FlambdaReaperLeastProofs.AutoWidgets.
-Module UC := FlambdaReaperUnusedCodeTraversalProofs.
-Module TT := FlambdaReaperTypesTraversalProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module CE.
+  Import FlambdaReaperClosuresExactProofs.
+  Abbreviation ns_ok := ns_ok (only parsing).
+  Abbreviation sym_bindings := sym_bindings (only parsing).
+  Abbreviation record_set_facts := record_set_facts (only parsing).
+  Abbreviation ns_prepare_binding := ns_prepare_binding (only parsing).
+  Abbreviation closures_of_set_spec := closures_of_set_spec (only parsing).
+  Abbreviation set_closures_projs := set_closures_projs (only parsing).
+  Abbreviation ns_traverse_named := ns_traverse_named (only parsing).
+  Abbreviation ns_traverse_static_binding :=
+    ns_traverse_static_binding (only parsing).
+  Abbreviation ns_code_aliases := ns_code_aliases (only parsing).
+  Abbreviation binding_sym_bindings := binding_sym_bindings (only parsing).
+  Abbreviation handler_sym_bindings := handler_sym_bindings (only parsing).
+  Abbreviation ns_exn_handler_deps := ns_exn_handler_deps (only parsing).
+  Abbreviation ns_traverse_apply := ns_traverse_apply (only parsing).
+  Abbreviation ns_apply_cont_deps := ns_apply_cont_deps (only parsing).
+  Abbreviation ns_traverse_switch := ns_traverse_switch (only parsing).
+  Abbreviation ns_resolve := ns_resolve (only parsing).
+  Abbreviation ns_add_fact := ns_add_fact (only parsing).
+  Abbreviation no_old_sets := no_old_sets (only parsing).
+  Abbreviation nodup_same := nodup_same (only parsing).
+  Abbreviation static_sets_whole := static_sets_whole (only parsing).
+  Abbreviation sym_bindings_static_names :=
+    sym_bindings_static_names (only parsing).
+  Abbreviation constructor_of_list := constructor_of_list (only parsing).
+End CE.
+Module KW.
+  Import FlambdaReaperWrapperAutoProofs.KnownWitnesses.
+  Abbreviation ext := ext (only parsing).
+  Abbreviation env_good := env_good (only parsing).
+  Abbreviation ext_traverse_named := ext_traverse_named (only parsing).
+  Abbreviation ext_traverse_static_binding :=
+    ext_traverse_static_binding (only parsing).
+  Abbreviation ext_add_facts := ext_add_facts (only parsing).
+  Abbreviation ok_not_made := ok_not_made (only parsing).
+  Abbreviation ext_exn_handler_deps := ext_exn_handler_deps (only parsing).
+  Abbreviation ext_traverse_apply := ext_traverse_apply (only parsing).
+  Abbreviation ext_apply_cont_deps := ext_apply_cont_deps (only parsing).
+  Abbreviation ext_traverse_switch := ext_traverse_switch (only parsing).
+  Abbreviation ext_add_fact := ext_add_fact (only parsing).
+End KW.
+Module AW.
+  Import FlambdaReaperLeastProofs.AutoWidgets.
+  Abbreviation into_nodes := into_nodes (only parsing).
+  Abbreviation code_dep_nodes := code_dep_nodes (only parsing).
+  Abbreviation fresh_list_spec := fresh_list_spec (only parsing).
+  Abbreviation note_simples_fields := note_simples_fields (only parsing).
+  Abbreviation indexed_in := indexed_in (only parsing).
+  Abbreviation group_in := group_in (only parsing).
+  Abbreviation made_lt := made_lt (only parsing).
+  Abbreviation ok_node := ok_node (only parsing).
+  Abbreviation ext := ext (only parsing).
+  Abbreviation made_lt_mono := made_lt_mono (only parsing).
+  Abbreviation ext_prepare_binding := ext_prepare_binding (only parsing).
+End AW.
+Module UC.
+  Import FlambdaReaperUnusedCodeTraversalProofs.
+  Abbreviation ghost := ghost (only parsing).
+  Abbreviation ok_ghost := ok_ghost (only parsing).
+  Abbreviation kwit_ghost := kwit_ghost (only parsing).
+End UC.
+Module TT.
+  Import FlambdaReaperTypesTraversalProofs.
+  Abbreviation unit_premises_heap := unit_premises_heap (only parsing).
+  Abbreviation stored_type_sound_traversal :=
+    stored_type_sound_traversal (only parsing).
+  Abbreviation stored_type_sound_traversal_landed :=
+    stored_type_sound_traversal_landed (only parsing).
+  Abbreviation static_type_sound_traversal :=
+    static_type_sound_traversal (only parsing).
+  Abbreviation static_type_sound_traversal_landed :=
+    static_type_sound_traversal_landed (only parsing).
+End TT.
 
 Abbreviation conts := FlambdaReaperTraversal.env_conts.
 

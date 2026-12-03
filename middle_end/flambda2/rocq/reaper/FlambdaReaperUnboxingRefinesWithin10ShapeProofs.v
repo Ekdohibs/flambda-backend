@@ -68,10 +68,27 @@ From OxCamlFlambda2 Require FlambdaReaperUnboxingRefinesWithin8SimProofs
 From OxCamlFlambda2 Require FlambdaReaperFlowProofs.
 Import ListNotations.
 
-Module W8S := FlambdaReaperUnboxingRefinesWithin8SimProofs.
-Module W6PP := FlambdaReaperUnboxingRefinesWithin6PoisonProofs.
-Module W7C := FlambdaReaperUnboxingRefinesWithin7CalleeProofs.
-Module W5S := FlambdaReaperUnboxingRefinesWithin5SimProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module W8S.
+  Import FlambdaReaperUnboxingRefinesWithin8SimProofs.
+  Abbreviation named_cases := named_cases (only parsing).
+  Abbreviation rebuild_let_closure := rebuild_let_closure (only parsing).
+  Abbreviation rebuild_let_other := rebuild_let_other (only parsing).
+  Abbreviation rebuild_apply_plain := rebuild_apply_plain (only parsing).
+End W8S.
+Module W6PP.
+  Import FlambdaReaperUnboxingRefinesWithin6PoisonProofs.
+  Abbreviation prepare_fold_facts := prepare_fold_facts (only parsing).
+End W6PP.
+Module W7C.
+  Import FlambdaReaperUnboxingRefinesWithin7CalleeProofs.
+  Abbreviation rebuilt_code_plain := rebuilt_code_plain (only parsing).
+End W7C.
+Module W5S.
+  Import FlambdaReaperUnboxingRefinesWithin5SimProofs.
+  Abbreviation unit_calls_ok_term := unit_calls_ok_term (only parsing).
+End W5S.
 
 (* ======================================================================== *)
 (* The lets and parameters of the first rebuilt unit                        *)

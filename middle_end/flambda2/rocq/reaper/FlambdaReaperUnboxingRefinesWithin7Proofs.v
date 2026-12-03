@@ -101,13 +101,85 @@ From OxCamlFlambda2 Require Import FlambdaReaperLeastSpec
   FlambdaReaperUnboxingRefinesWithin5SimProofs.
 Import ListNotations.
 
-Module W3P := FlambdaReaperUnboxingRefinesWithin3Proofs.
-Module W5P := FlambdaReaperUnboxingRefinesWithin5Proofs.
-Module W6P := FlambdaReaperUnboxingRefinesWithin6Proofs.
-Module W7C := FlambdaReaperUnboxingRefinesWithin7CalleeProofs.
-Module W6PP := FlambdaReaperUnboxingRefinesWithin6PoisonProofs.
-Module W7S := FlambdaReaperUnboxingRefinesWithin7SimProofs.
-Module W7PP := FlambdaReaperUnboxingRefinesWithin7PoisonProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module W3P.
+  Import FlambdaReaperUnboxingRefinesWithin3Proofs.
+  Abbreviation P_alias := P_alias (only parsing).
+  Abbreviation unused_has_usage := unused_has_usage (only parsing).
+  Abbreviation P_any_usage := P_any_usage (only parsing).
+  Abbreviation inb_In := inb_In (only parsing).
+  Abbreviation facts_poison_graph := facts_poison_graph (only parsing).
+  Abbreviation poison_graph := poison_graph (only parsing).
+  Abbreviation flow_reach2_used := flow_reach2_used (only parsing).
+  Abbreviation over_reach_used := over_reach_used (only parsing).
+  Abbreviation rem_reach_used := rem_reach_used (only parsing).
+End W3P.
+Module W5P.
+  Import FlambdaReaperUnboxingRefinesWithin5Proofs.
+  Abbreviation no_local_slots := no_local_slots (only parsing).
+  Abbreviation auto_dead_call := auto_dead_call (only parsing).
+End W5P.
+Module W6P.
+  Import FlambdaReaperUnboxingRefinesWithin6Proofs.
+  Abbreviation renamed_unmade := renamed_unmade (only parsing).
+  Abbreviation plain_analysis_within_rebuilt :=
+    plain_analysis_within_rebuilt (only parsing).
+  Abbreviation plain_rebuilt_flow3_refines_cc :=
+    plain_rebuilt_flow3_refines_cc (only parsing).
+  Abbreviation plain_rebuilt_flow3_observably_local :=
+    plain_rebuilt_flow3_observably_local (only parsing).
+  Abbreviation plain_rebuilt_flow3_refines_observably :=
+    plain_rebuilt_flow3_refines_observably (only parsing).
+  Abbreviation plain_rebuilt_never_refines_cc :=
+    plain_rebuilt_never_refines_cc (only parsing).
+  Abbreviation plain_rebuilt_never_observably_local :=
+    plain_rebuilt_never_observably_local (only parsing).
+  Abbreviation plain_rebuilt_never_refines_observably :=
+    plain_rebuilt_never_refines_observably (only parsing).
+  Abbreviation aliases_of_callees := aliases_of_callees (only parsing).
+  Abbreviation facts_poison_of_within := facts_poison_of_within (only parsing).
+  Abbreviation rebuilt_of_reads := rebuilt_of_reads (only parsing).
+  Abbreviation rebuilt_flow3_refines_cc :=
+    rebuilt_flow3_refines_cc (only parsing).
+  Abbreviation rebuilt_flow3_observably_local :=
+    rebuilt_flow3_observably_local (only parsing).
+  Abbreviation rebuilt_flow3_refines_observably :=
+    rebuilt_flow3_refines_observably (only parsing).
+  Abbreviation rebuilt_never_refines_cc :=
+    rebuilt_never_refines_cc (only parsing).
+  Abbreviation rebuilt_never_observably_local :=
+    rebuilt_never_observably_local (only parsing).
+  Abbreviation rebuilt_never_refines_observably :=
+    rebuilt_never_refines_observably (only parsing).
+  Abbreviation auto_rebuilt_example := auto_rebuilt_example (only parsing).
+  Abbreviation rebuilt_graph_renamed := rebuilt_graph_renamed (only parsing).
+  Abbreviation dead_read := dead_read (only parsing).
+End W6P.
+Module W7C.
+  Import FlambdaReaperUnboxingRefinesWithin7CalleeProofs.
+  Abbreviation not_made := not_made (only parsing).
+  Abbreviation known := known (only parsing).
+  Abbreviation rebuilt_callees := rebuilt_callees (only parsing).
+End W7C.
+Module W6PP.
+  Import FlambdaReaperUnboxingRefinesWithin6PoisonProofs.
+  Abbreviation plain_unit_poison_reads_sim :=
+    plain_unit_poison_reads_sim (only parsing).
+End W6PP.
+Module W7S.
+  Import FlambdaReaperUnboxingRefinesWithin7SimProofs.
+  Abbreviation plain_unit_facts_kept := plain_unit_facts_kept (only parsing).
+End W7S.
+Module W7PP.
+  Import FlambdaReaperUnboxingRefinesWithin7PoisonProofs.
+  Abbreviation needed_of_rebuilt := needed_of_rebuilt (only parsing).
+  Abbreviation needed_poison_ok_spec := needed_poison_ok_spec (only parsing).
+  Abbreviation needed_closed_graph := needed_closed_graph (only parsing).
+  Abbreviation needed_local_reads_used :=
+    needed_local_reads_used (only parsing).
+  Abbreviation needed_reach := needed_reach (only parsing).
+End W7PP.
 
 (* ======================================================================== *)
 (* The callees of the direct calls                                          *)

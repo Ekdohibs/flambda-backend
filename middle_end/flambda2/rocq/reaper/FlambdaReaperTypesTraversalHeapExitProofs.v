@@ -59,8 +59,18 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs
   FlambdaHeapProofs FlambdaReaperUnboxingRefinesHeapProofs.
 Import ListNotations.
 
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module URH := FlambdaReaperUnboxingRefinesHeapProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation env_rel_empty := env_rel_empty (only parsing).
+End URP.
+Module URH.
+  Import FlambdaReaperUnboxingRefinesHeapProofs.
+  Abbreviation rebuild_unbox_ubh_heap := rebuild_unbox_ubh_heap (only parsing).
+  Abbreviation relatedh := relatedh (only parsing).
+  Abbreviation relatedh_answered := relatedh_answered (only parsing).
+End URH.
 
 (* ======================================================================== *)
 (* The state of an exit, in a simulation                                    *)

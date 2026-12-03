@@ -54,7 +54,23 @@ From OxCamlFlambda2 Require FlambdaReaperLeast FlambdaReaperLeastProofs
   FlambdaReaperWrapperProofs.
 Import ListNotations.
 
-Module LP := FlambdaReaperLeastProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module LP.
+  Import FlambdaReaperLeastProofs.
+  Abbreviation read_only := read_only (only parsing).
+  Abbreviation only_read_into_read_only :=
+    only_read_into_read_only (only parsing).
+  Abbreviation least_closed := least_closed (only parsing).
+  Abbreviation least_holds := least_holds (only parsing).
+  Abbreviation usages_flow := usages_flow (only parsing).
+  Abbreviation alias_into := alias_into (only parsing).
+  Abbreviation least_derivable := least_derivable (only parsing).
+  Abbreviation any_source_into := any_source_into (only parsing).
+  Abbreviation sources_into := sources_into (only parsing).
+  Abbreviation ro_accessor := ro_accessor (only parsing).
+  Abbreviation compute_least_sound := compute_least_sound (only parsing).
+End LP.
 
 Local Abbreviation unknown := (Field_call_witness Unknown_arity_code_pointer).
 Local Abbreviation first_result := (Field_return_of_call (Normal 0)).

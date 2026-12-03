@@ -67,9 +67,39 @@ From OxCamlFlambda2 Require FlambdaHeapProofs FlambdaClosuresProofs
   FlambdaReaperTypesHeapExitProofs.
 Import ListNotations.
 
-Module RBP := FlambdaReaperRebuildProofs.
-Module CE := FlambdaReaperClosuresExactProofs.
-Module HE := FlambdaReaperTypesHeapExitProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RBP.
+  Import FlambdaReaperRebuildProofs.
+  Abbreviation rel := rel (only parsing).
+  Abbreviation fields_related := fields_related (only parsing).
+  Abbreviation kept_beta := kept_beta (only parsing).
+  Abbreviation static_other_rel := static_other_rel (only parsing).
+  Abbreviation closures_exact := closures_exact (only parsing).
+  Abbreviation named_exact := named_exact (only parsing).
+  Abbreviation binding_exact := binding_exact (only parsing).
+  Abbreviation kept_beta_fun := kept_beta_fun (only parsing).
+  Abbreviation kept_beta_inj := kept_beta_inj (only parsing).
+End RBP.
+Module CE.
+  Import FlambdaReaperClosuresExactProofs.
+  Abbreviation no_old_sets := no_old_sets (only parsing).
+  Abbreviation fragment_no_old_sets := fragment_no_old_sets (only parsing).
+  Abbreviation sym_bindings := sym_bindings (only parsing).
+  Abbreviation sym_bindings_static_names :=
+    sym_bindings_static_names (only parsing).
+  Abbreviation traverse_unit_groups := traverse_unit_groups (only parsing).
+  Abbreviation closures_exact_struct := closures_exact_struct (only parsing).
+  Abbreviation closure_node_exact := closure_node_exact (only parsing).
+  Abbreviation static_sets_whole := static_sets_whole (only parsing).
+  Abbreviation static_node_exact := static_node_exact (only parsing).
+End CE.
+Module HE.
+  Import FlambdaReaperTypesHeapExitProofs.
+  Abbreviation exit_statics_rel_heap := exit_statics_rel_heap (only parsing).
+  Abbreviation rebuild_exit_statics_heap_local :=
+    rebuild_exit_statics_heap_local (only parsing).
+End HE.
 
 (* ======================================================================== *)
 (* The erasure of locations                                                 *)

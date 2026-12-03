@@ -35,8 +35,28 @@ From OxCamlFlambda2 Require Import FlambdaReaperTypes
 From OxCamlFlambda2 Require FlambdaReaperTypesProofs
   FlambdaReaperTypesLooseProofs.
 
-Module TP := FlambdaReaperTypesProofs.
-Module LP := FlambdaReaperTypesLooseProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
+End TP.
+Module LP.
+  Import FlambdaReaperTypesLooseProofs.
+  Abbreviation plain_result_loose_used :=
+    plain_result_loose_used (only parsing).
+  Abbreviation cc_result_loose_used := cc_result_loose_used (only parsing).
+  Abbreviation plain_return_loose_used :=
+    plain_return_loose_used (only parsing).
+  Abbreviation cc_return_loose_used := cc_return_loose_used (only parsing).
+  Abbreviation calls_types_loose_used := calls_types_loose_used (only parsing).
+  Abbreviation calls_result_loose_used :=
+    calls_result_loose_used (only parsing).
+  Abbreviation calls_unboxed_loose_used :=
+    calls_unboxed_loose_used (only parsing).
+  Abbreviation repr_types_loose_used := repr_types_loose_used (only parsing).
+End LP.
 
 Theorem unaliased_result_type_end_to_end_used :
   unaliased_result_type_end_to_end_used_statement.

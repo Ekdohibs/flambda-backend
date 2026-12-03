@@ -100,16 +100,86 @@ From OxCamlFlambda2 Require Import FlambdaReaperLeastSpec
   FlambdaReaperUnboxingRefinesWithin5SimProofs.
 Import ListNotations.
 
-Module W2P := FlambdaReaperUnboxingRefinesWithin2Proofs.
-Module W3P := FlambdaReaperUnboxingRefinesWithin3Proofs.
-Module W7PP := FlambdaReaperUnboxingRefinesWithin7PoisonProofs.
-Module W7P := FlambdaReaperUnboxingRefinesWithin7Proofs.
-Module W6P := FlambdaReaperUnboxingRefinesWithin6Proofs.
-Module W8PP := FlambdaReaperUnboxingRefinesWithin8PoisonProofs.
-Module W6PP := FlambdaReaperUnboxingRefinesWithin6PoisonProofs.
-Module W5P := FlambdaReaperUnboxingRefinesWithin5Proofs.
-Module W8S := FlambdaReaperUnboxingRefinesWithin8SimProofs.
-Module UPE := UnrelatedParamExample.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module W2P.
+  Import FlambdaReaperUnboxingRefinesWithin2Proofs.
+  Abbreviation renamed_variable := renamed_variable (only parsing).
+End W2P.
+Module W3P.
+  Import FlambdaReaperUnboxingRefinesWithin3Proofs.
+  Abbreviation inb_In := inb_In (only parsing).
+  Abbreviation in_rename_argument := in_rename_argument (only parsing).
+  Abbreviation renamed_all_constants := renamed_all_constants (only parsing).
+  Abbreviation facts_poison_graph := facts_poison_graph (only parsing).
+  Abbreviation poison_graph := poison_graph (only parsing).
+  Abbreviation flow_reach2_used := flow_reach2_used (only parsing).
+  Abbreviation over_reach_used := over_reach_used (only parsing).
+  Abbreviation rem_reach_used := rem_reach_used (only parsing).
+End W3P.
+Module W7PP.
+  Import FlambdaReaperUnboxingRefinesWithin7PoisonProofs.
+  Abbreviation in_needed := in_needed (only parsing).
+  Abbreviation asked_param := asked_param (only parsing).
+  Abbreviation needed_poison_ok_spec := needed_poison_ok_spec (only parsing).
+End W7PP.
+Module W7P.
+  Import FlambdaReaperUnboxingRefinesWithin7Proofs.
+  Abbreviation plain_analysis_within_rebuilt_kept :=
+    plain_analysis_within_rebuilt_kept (only parsing).
+  Abbreviation rebuilt_needed := rebuilt_needed (only parsing).
+  Abbreviation plain_callees_used := plain_callees_used (only parsing).
+End W7P.
+Module W6P.
+  Import FlambdaReaperUnboxingRefinesWithin6Proofs.
+  Abbreviation rebuilt_graph_renamed := rebuilt_graph_renamed (only parsing).
+  Abbreviation aliases_of_callees := aliases_of_callees (only parsing).
+  Abbreviation facts_poison_of_within := facts_poison_of_within (only parsing).
+  Abbreviation rebuilt_of_reads := rebuilt_of_reads (only parsing).
+  Abbreviation rebuilt_flow3_refines_cc :=
+    rebuilt_flow3_refines_cc (only parsing).
+  Abbreviation rebuilt_flow3_observably_local :=
+    rebuilt_flow3_observably_local (only parsing).
+  Abbreviation rebuilt_flow3_refines_observably :=
+    rebuilt_flow3_refines_observably (only parsing).
+  Abbreviation rebuilt_never_refines_cc :=
+    rebuilt_never_refines_cc (only parsing).
+  Abbreviation rebuilt_never_observably_local :=
+    rebuilt_never_observably_local (only parsing).
+  Abbreviation rebuilt_never_refines_observably :=
+    rebuilt_never_refines_observably (only parsing).
+End W6P.
+Module W8PP.
+  Import FlambdaReaperUnboxingRefinesWithin8PoisonProofs.
+  Abbreviation reached_of_needed := reached_of_needed (only parsing).
+  Abbreviation reached_poison_ok_spec := reached_poison_ok_spec (only parsing).
+  Abbreviation reached_closed_graph := reached_closed_graph (only parsing).
+  Abbreviation reached_local_reads_used :=
+    reached_local_reads_used (only parsing).
+  Abbreviation reached_reach := reached_reach (only parsing).
+End W8PP.
+Module W6PP.
+  Import FlambdaReaperUnboxingRefinesWithin6PoisonProofs.
+  Abbreviation plain_unit_poison_reads_sim :=
+    plain_unit_poison_reads_sim (only parsing).
+End W6PP.
+Module W5P.
+  Import FlambdaReaperUnboxingRefinesWithin5Proofs.
+  Abbreviation no_local_slots := no_local_slots (only parsing).
+End W5P.
+Module W8S.
+  Import FlambdaReaperUnboxingRefinesWithin8SimProofs.
+  Abbreviation plain_unit_facts_rebuilt :=
+    plain_unit_facts_rebuilt (only parsing).
+  Abbreviation args_kept_rebuilt := args_kept_rebuilt (only parsing).
+End W8S.
+Module UPE.
+  Import UnrelatedParamExample.
+  Abbreviation facts := facts (only parsing).
+  Abbreviation tables := tables (only parsing).
+  Abbreviation unit_expr := unit_expr (only parsing).
+  Abbreviation facts1 := facts1 (only parsing).
+End UPE.
 
 (* ======================================================================== *)
 (* A parameter at the position of a constant given to other code           *)

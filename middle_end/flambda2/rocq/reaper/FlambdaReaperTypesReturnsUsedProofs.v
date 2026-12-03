@@ -35,8 +35,19 @@ From OxCamlFlambda2 Require Import FlambdaReaperTypes
 From OxCamlFlambda2 Require FlambdaReaperTypesProofs
   FlambdaReaperTypesReturnsProofs.
 
-Module TP := FlambdaReaperTypesProofs.
-Module RT := FlambdaReaperTypesReturnsProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
+End TP.
+Module RT.
+  Import FlambdaReaperTypesReturnsProofs.
+  Abbreviation plain_return_used_gen := plain_return_used_gen (only parsing).
+  Abbreviation cc_return_type_used_gen :=
+    cc_return_type_used_gen (only parsing).
+End RT.
 
 Theorem code_result_type_end_to_end_used :
   code_result_type_end_to_end_used_statement.

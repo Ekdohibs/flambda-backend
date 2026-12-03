@@ -67,13 +67,54 @@ From OxCamlFlambda2Types Require Import FlambdaTypeGrammar
   FlambdaTypeMeaningSpec FlambdaTypingEnv FlambdaTypingEnvSpec.
 Import ListNotations.
 
-Module RP := FlambdaReaperRebuildProofs.
-Module TP := FlambdaReaperTypesProofs.
-Module THP := FlambdaReaperTypesHeapProofs.
-Module CP := FlambdaReaperTypesCallsProofs.
-Module RT := FlambdaReaperTypesReturnsProofs.
-Module LP := FlambdaReaperTypesLooseProofs.
-Module CHP := FlambdaReaperTypesCallsHeapProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation metadata_for_name_at := metadata_for_name_at (only parsing).
+  Abbreviation fixes_sound := fixes_sound (only parsing).
+  Abbreviation least_either := least_either (only parsing).
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
+End TP.
+Module THP.
+  Import FlambdaReaperTypesHeapProofs.
+  Abbreviation type_satisfied_erase := type_satisfied_erase (only parsing).
+  Abbreviation typing_env_satisfied_strictly_erase :=
+    typing_env_satisfied_strictly_erase (only parsing).
+  Abbreviation env_in_fragment_erase := env_in_fragment_erase (only parsing).
+  Abbreviation statics_allocated_erase :=
+    statics_allocated_erase (only parsing).
+  Abbreviation statics_rebuilt_heap_erase :=
+    statics_rebuilt_heap_erase (only parsing).
+  Abbreviation static_sets_whole_erase :=
+    static_sets_whole_erase (only parsing).
+  Abbreviation copies_valued_erase := copies_valued_erase (only parsing).
+  Abbreviation lookup_erase_env := lookup_erase_env (only parsing).
+  Abbreviation rebuilt_under_heap_erase :=
+    rebuilt_under_heap_erase (only parsing).
+End THP.
+Module CP.
+  Import FlambdaReaperTypesCallsProofs.
+  Abbreviation least_with_checks := least_with_checks (only parsing).
+End CP.
+Module RT.
+  Import FlambdaReaperTypesReturnsProofs.
+  Abbreviation return_alias_gen := return_alias_gen (only parsing).
+  Abbreviation rewrite_result_type_at_sound_in :=
+    rewrite_result_type_at_sound_in (only parsing).
+End RT.
+Module LP.
+  Import FlambdaReaperTypesLooseProofs.
+  Abbreviation cc_hyps := cc_hyps (only parsing).
+  Abbreviation cc_hyps_plain := cc_hyps_plain (only parsing).
+  Abbreviation plain_is_cc := plain_is_cc (only parsing).
+  Abbreviation cc_hyps_checked := cc_hyps_checked (only parsing).
+End LP.
+Module CHP.
+  Import FlambdaReaperTypesCallsHeapProofs.
+  Abbreviation cc_states_heap := cc_states_heap (only parsing).
+End CHP.
 
 (* ======================================================================== *)
 (* The flow at a return, with the heap                                      *)

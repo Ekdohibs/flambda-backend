@@ -55,9 +55,35 @@ From OxCamlFlambda2 Require FlambdaReaperUnboxingRefinesWithin3Proofs
   FlambdaReaperUnboxingRefinesWithin7PoisonProofs.
 Import ListNotations.
 
-Module W3P := FlambdaReaperUnboxingRefinesWithin3Proofs.
-Module W6P := FlambdaReaperUnboxingRefinesWithin6Proofs.
-Module W7PP := FlambdaReaperUnboxingRefinesWithin7PoisonProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module W3P.
+  Import FlambdaReaperUnboxingRefinesWithin3Proofs.
+  Abbreviation P_alias := P_alias (only parsing).
+  Abbreviation P_any_source := P_any_source (only parsing).
+  Abbreviation P_has_source := P_has_source (only parsing).
+  Abbreviation P_any_source_false := P_any_source_false (only parsing).
+  Abbreviation poison_graph := poison_graph (only parsing).
+  Abbreviation poison_constructor_spec :=
+    poison_constructor_spec (only parsing).
+  Abbreviation poison_argument_spec := poison_argument_spec (only parsing).
+  Abbreviation unused_has_usage := unused_has_usage (only parsing).
+  Abbreviation unused_alias := unused_alias (only parsing).
+  Abbreviation unused_any_usage := unused_any_usage (only parsing).
+  Abbreviation unused_accessor := unused_accessor (only parsing).
+  Abbreviation unused_use := unused_use (only parsing).
+  Abbreviation P_alias_S := P_alias_S (only parsing).
+  Abbreviation P_alias_U := P_alias_U (only parsing).
+End W3P.
+Module W6P.
+  Import FlambdaReaperUnboxingRefinesWithin6Proofs.
+  Abbreviation rebuilt_graph := rebuilt_graph (only parsing).
+End W6P.
+Module W7PP.
+  Import FlambdaReaperUnboxingRefinesWithin7PoisonProofs.
+  Abbreviation in_needed := in_needed (only parsing).
+  Abbreviation P_alias_U := P_alias_U (only parsing).
+End W7PP.
 
 Section Reached.
 

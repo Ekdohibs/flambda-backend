@@ -105,8 +105,17 @@ From OxCamlFlambda2 Require FlambdaReaperUnboxingFuelSpec
   FlambdaReaperUnboxingFuelProofs FlambdaSubkindProofs.
 Import ListNotations.
 
-Module UF := FlambdaReaperUnboxingFuelSpec.
-Module UFP := FlambdaReaperUnboxingFuelProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module UF.
+  Import FlambdaReaperUnboxingFuelSpec.
+  Abbreviation unboxing_depth := unboxing_depth (only parsing).
+End UF.
+Module UFP.
+  Import FlambdaReaperUnboxingFuelProofs.
+  Abbreviation name_unboxed_fields_depth :=
+    name_unboxed_fields_depth (only parsing).
+End UFP.
 
 (* ======================================================================== *)
 (* The fragment, with the names of the fields fresh                         *)

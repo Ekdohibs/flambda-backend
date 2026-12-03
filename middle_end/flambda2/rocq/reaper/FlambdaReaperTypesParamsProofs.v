@@ -72,13 +72,54 @@ From OxCamlFlambda2Types Require FlambdaTypingEnvProofs
   FlambdaTypeMeaningBoolProofs.
 Import ListNotations.
 
-Module RP := FlambdaReaperRebuildProofs.
-Module LP := FlambdaReaperLeastProofs.
-Module TP := FlambdaReaperTypesProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RP.
+  Import FlambdaReaperRebuildProofs.
+  Abbreviation rebuild_expr_cc_unchanged :=
+    rebuild_expr_cc_unchanged (only parsing).
+End RP.
+Module LP.
+  Import FlambdaReaperLeastProofs.
+  Abbreviation least_local_of_least := least_local_of_least (only parsing).
+  Abbreviation least_local_holds := least_local_holds (only parsing).
+  Abbreviation least_local_derivable := least_local_derivable (only parsing).
+End LP.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation metadata_for_name_at := metadata_for_name_at (only parsing).
+  Abbreviation fixes_sound := fixes_sound (only parsing).
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
+  Abbreviation unknown_fragment := unknown_fragment (only parsing).
+End TP.
 Module CP := FlambdaReaperTypesCallsProofs.
-Module RT := FlambdaReaperTypesReturnsProofs.
-Module DF := FlambdaReaperDeadFramesProofs.
-Module IDP := FlambdaReaperIndirectDeadFramesProofs.
+Module RT.
+  Import FlambdaReaperTypesReturnsProofs.
+  Abbreviation rewrite_result_type_at_sound_in :=
+    rewrite_result_type_at_sound_in (only parsing).
+End RT.
+Module DF.
+  Import FlambdaReaperDeadFramesProofs.
+  Abbreviation combine_nth_in := combine_nth_in (only parsing).
+End DF.
+Module IDP.
+  Import FlambdaReaperIndirectDeadFramesProofs.
+  Abbreviation alias_only := alias_only (only parsing).
+  Abbreviation only_alias_into_alias_only :=
+    only_alias_into_alias_only (only parsing).
+  Abbreviation ao_if_any_source := ao_if_any_source (only parsing).
+  Abbreviation ao_accessor := ao_accessor (only parsing).
+  Abbreviation ao_parameter_to := ao_parameter_to (only parsing).
+  Abbreviation ao_parameter_base := ao_parameter_base (only parsing).
+  Abbreviation ao_constructor := ao_constructor (only parsing).
+  Abbreviation ao_any_source := ao_any_source (only parsing).
+  Abbreviation ao_zero_alloc := ao_zero_alloc (only parsing).
+  Abbreviation ao_if_used := ao_if_used (only parsing).
+  Abbreviation ao_use := ao_use (only parsing).
+  Abbreviation ao_alias := ao_alias (only parsing).
+  Abbreviation ao_propagate := ao_propagate (only parsing).
+End IDP.
 
 Ltac unfold_rels :=
   cbn [graph_of_facts solution_of_tables holds g_alias g_use g_accessor

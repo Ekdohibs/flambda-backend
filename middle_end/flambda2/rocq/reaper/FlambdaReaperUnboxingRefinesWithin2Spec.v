@@ -425,7 +425,16 @@ Module RenamedExample.
 Import FlambdaReaperUnboxing.Examples.
 Local Open Scope positive_scope.
 
-Module N := NeverIndExample.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module N.
+  Import NeverIndExample.
+  Abbreviation unit_with := unit_with (only parsing).
+  Abbreviation handler := handler (only parsing).
+  Abbreviation call := call (only parsing).
+  Abbreviation known_call := known_call (only parsing).
+  Abbreviation unknown_call := unknown_call (only parsing).
+End N.
 
 Definition unit_expr : expr :=
   N.unit_with

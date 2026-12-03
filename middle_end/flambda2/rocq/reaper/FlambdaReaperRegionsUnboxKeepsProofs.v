@@ -56,8 +56,14 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs
   FlambdaReaperUnboxingRefinesProofs FlambdaReaperUnboxingFuelSpec.
 Import ListNotations.
 
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module UF := FlambdaReaperUnboxingFuelSpec.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation unboxed_fields_of_names_in :=
+    unboxed_fields_of_names_in (only parsing).
+  Abbreviation node_eqb_decides := node_eqb_decides (only parsing).
+End URP.
 
 (* ======================================================================== *)
 (* The kinds of the fields of the unboxed names                             *)

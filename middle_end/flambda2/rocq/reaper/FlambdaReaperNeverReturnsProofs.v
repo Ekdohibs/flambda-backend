@@ -58,15 +58,69 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs FlambdaReaperRebuildProofs
   FlambdaReaperUnboxingRefinesClosuresProofs.
 Import ListNotations.
 
-Module CNR := FlambdaReaperWrapperDerivedProofs.CheckNeverReturns.
-Module RCP := FlambdaReaperUnboxingRefinesCallsProofs.
-Module UE := FlambdaReaperUnboxing.Examples.
-Module RS := FlambdaReaperRebuildSpec.
-Module WS := FlambdaReaperWrapperSpec.
-Module WP := FlambdaReaperWrapperProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module CNR.
+  Import FlambdaReaperWrapperDerivedProofs.CheckNeverReturns.
+  Abbreviation combine_nth_some := combine_nth_some (only parsing).
+  Abbreviation approx := approx (only parsing).
+  Abbreviation returns_ok := returns_ok (only parsing).
+  Abbreviation call_groups_length := call_groups_length (only parsing).
+  Abbreviation in_without_inv := in_without_inv (only parsing).
+  Abbreviation lookup_map_none := lookup_map_none (only parsing).
+  Abbreviation traps_of := traps_of (only parsing).
+End CNR.
+Module RCP.
+  Import FlambdaReaperUnboxingRefinesCallsProofs.
+  Abbreviation rebuild_unbox_fixed_observably_never_returns :=
+    rebuild_unbox_fixed_observably_never_returns (only parsing).
+  Abbreviation rebuild_unbox_fixed_refines_cc_never_returns :=
+    rebuild_unbox_fixed_refines_cc_never_returns (only parsing).
+  Abbreviation rebuild_unbox_fixed_local_never_returns :=
+    rebuild_unbox_fixed_local_never_returns (only parsing).
+End RCP.
+Module UE.
+  Import FlambdaReaperUnboxing.Examples.
+  Abbreviation no_local := no_local (only parsing).
+  Abbreviation interface := interface (only parsing).
+End UE.
+Module RS.
+  Import FlambdaReaperRebuildSpec.
+  Abbreviation any_kind_arguments := any_kind_arguments (only parsing).
+  Abbreviation results_kinded := results_kinded (only parsing).
+  Abbreviation exits_one_value := exits_one_value (only parsing).
+End RS.
+Module WS.
+  Import FlambdaReaperWrapperSpec.
+  Abbreviation check_known_witnesses := check_known_witnesses (only parsing).
+  Abbreviation result_has_source_at := result_has_source_at (only parsing).
+  Abbreviation callee_result_has_source :=
+    callee_result_has_source (only parsing).
+End WS.
+Module WP.
+  Import FlambdaReaperWrapperProofs.
+  Abbreviation known_not_local := known_not_local (only parsing).
+  Abbreviation no_source_at := no_source_at (only parsing).
+  Abbreviation called_some := called_some (only parsing).
+  Abbreviation pos_eqb_decides := pos_eqb_decides (only parsing).
+  Abbreviation directly_inv := directly_inv (only parsing).
+  Abbreviation kw_source := kw_source (only parsing).
+  Abbreviation kw_constructor := kw_constructor (only parsing).
+  Abbreviation cds_code := cds_code (only parsing).
+  Abbreviation bound_code_metadata_codes :=
+    bound_code_metadata_codes (only parsing).
+End WP.
 Module WA := FlambdaReaperWrapperAutoProofs.
 Module LP := FlambdaReaperLeastProofs.
-Module RCL := FlambdaReaperUnboxingRefinesClosuresProofs.
+Module RCL.
+  Import FlambdaReaperUnboxingRefinesClosuresProofs.
+  Abbreviation rebuild_repr_fixed_observably_never_returns :=
+    rebuild_repr_fixed_observably_never_returns (only parsing).
+  Abbreviation rebuild_repr_fixed_local_never_returns :=
+    rebuild_repr_fixed_local_never_returns (only parsing).
+  Abbreviation rebuild_repr_fixed_refines_cc_never_returns :=
+    rebuild_repr_fixed_refines_cc_never_returns (only parsing).
+End RCL.
 
 Abbreviation known := (Field_call_witness Known_arity_code_pointer).
 

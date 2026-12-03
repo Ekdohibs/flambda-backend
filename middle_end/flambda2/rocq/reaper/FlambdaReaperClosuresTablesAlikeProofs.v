@@ -42,8 +42,16 @@ From OxCamlFlambda2 Require FlambdaReaperLeastProofs
   FlambdaReaperUnboxingFuelSpec FlambdaReaperUnboxingFuelProofs.
 Import ListNotations.
 
-Module UF := FlambdaReaperUnboxingFuelSpec.
-Module UFP := FlambdaReaperUnboxingFuelProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module UF.
+  Import FlambdaReaperUnboxingFuelSpec.
+  Abbreviation calls_within := calls_within (only parsing).
+End UF.
+Module UFP.
+  Import FlambdaReaperUnboxingFuelProofs.
+  Abbreviation within_ends := within_ends (only parsing).
+End UFP.
 
 Section Checked.
 

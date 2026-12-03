@@ -57,7 +57,17 @@ From OxCamlFlambda2 Require Import FlambdaKindModel FlambdaModel
 From OxCamlFlambda2 Require FlambdaReaperFlowProofs FlambdaReaperRebuildProofs.
 Import ListNotations.
 
-Module RP := FlambdaReaperRebuildProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RP.
+  Import FlambdaReaperRebuildProofs.
+  Abbreviation node_exact := node_exact (only parsing).
+  Abbreviation named_exact := named_exact (only parsing).
+  Abbreviation binding_exact := binding_exact (only parsing).
+  Abbreviation closures_exact := closures_exact (only parsing).
+  Abbreviation code_exact := code_exact (only parsing).
+  Abbreviation handler_exact := handler_exact (only parsing).
+End RP.
 
 (* ======================================================================== *)
 (* The facts of the sets of closures                                       *)

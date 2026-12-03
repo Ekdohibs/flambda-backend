@@ -51,9 +51,27 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs FlambdaReaperLeastProofs
   FlambdaReaperIndirectDeadFramesTraversalProofs.
 Import ListNotations.
 
-Module AW := FlambdaReaperLeastProofs.AutoWidgets.
-Module CE := FlambdaReaperClosuresExactProofs.
-Module CH := FlambdaReaperIndirectDeadFramesTraversalProofs.Chains.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module AW.
+  Import FlambdaReaperLeastProofs.AutoWidgets.
+  Abbreviation into_nodes := into_nodes (only parsing).
+  Abbreviation code_dep_nodes := code_dep_nodes (only parsing).
+  Abbreviation indexed_in := indexed_in (only parsing).
+  Abbreviation fresh_list_spec := fresh_list_spec (only parsing).
+  Abbreviation note_simples_fields := note_simples_fields (only parsing).
+  Abbreviation group_in := group_in (only parsing).
+End AW.
+Module CE.
+  Import FlambdaReaperClosuresExactProofs.
+  Abbreviation nodup_same := nodup_same (only parsing).
+  Abbreviation closures_of_set_spec := closures_of_set_spec (only parsing).
+  Abbreviation set_closures_projs := set_closures_projs (only parsing).
+End CE.
+Module CH.
+  Import FlambdaReaperIndirectDeadFramesTraversalProofs.Chains.
+  Abbreviation only_read_into_of := only_read_into_of (only parsing).
+End CH.
 
 Abbreviation into_nodes := AW.into_nodes.
 Abbreviation conts := FlambdaReaperTraversal.env_conts.

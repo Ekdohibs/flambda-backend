@@ -60,17 +60,77 @@ From OxCamlFlambda2 Require FlambdaReaperUnboxingFuelSpec
   FlambdaReaperUnboxingFuelProofs.
 Import ListNotations.
 
-Module UF := FlambdaReaperUnboxingFuelSpec.
-Module UFP := FlambdaReaperUnboxingFuelProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module UF.
+  Import FlambdaReaperUnboxingFuelSpec.
+  Abbreviation unboxing_depth := unboxing_depth (only parsing).
+End UF.
+Module UFP.
+  Import FlambdaReaperUnboxingFuelProofs.
+  Abbreviation changed_representations_depth :=
+    changed_representations_depth (only parsing).
+End UFP.
 
-Module TP := FlambdaReaperTypesProofs.
-Module TTP := FlambdaReaperTypesTraversalProofs.
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module FP := FlambdaReaperFlowProofs.
-Module CE := FlambdaReaperClosuresExactProofs.
-Module RP := FlambdaReaperRebuildProofs.
-Module CTP := FlambdaReaperClosuresTablesProofs.
-Module SP := FlambdaReaperSolutionProofs.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation least_closed_tables := least_closed_tables (only parsing).
+  Abbreviation node_eqb_decides := node_eqb_decides (only parsing).
+  Abbreviation set_function_slots_in := set_function_slots_in (only parsing).
+  Abbreviation gfoc_used := gfoc_used (only parsing).
+  Abbreviation gfoc_spec := gfoc_spec (only parsing).
+  Abbreviation field_used_top_any_usage :=
+    field_used_top_any_usage (only parsing).
+  Abbreviation field_used_as_alias := field_used_as_alias (only parsing).
+End TP.
+Module TTP.
+  Import FlambdaReaperTypesTraversalProofs.
+  Abbreviation function_slots_of_sets_traversal :=
+    function_slots_of_sets_traversal (only parsing).
+  Abbreviation dominated_self := dominated_self (only parsing).
+  Abbreviation function_slots_mutual_traversal :=
+    function_slots_mutual_traversal (only parsing).
+End TTP.
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation mk_unboxed_fields_nil := mk_unboxed_fields_nil (only parsing).
+  Abbreviation mk_unboxed_fields_cons := mk_unboxed_fields_cons (only parsing).
+  Abbreviation field_step := field_step (only parsing).
+  Abbreviation mk_unboxed_fields_in := mk_unboxed_fields_in (only parsing).
+  Abbreviation unboxed_fields_of_names_dom :=
+    unboxed_fields_of_names_dom (only parsing).
+End URP.
+Module FP.
+  Import FlambdaReaperFlowProofs.
+  Abbreviation traverse_unit_facts := traverse_unit_facts (only parsing).
+  Abbreviation named_edges := named_edges (only parsing).
+  Abbreviation expr_handler_ind := expr_handler_ind (only parsing).
+End FP.
+Module CE.
+  Import FlambdaReaperClosuresExactProofs.
+  Abbreviation no_old_sets := no_old_sets (only parsing).
+  Abbreviation fragment_no_old_sets := fragment_no_old_sets (only parsing).
+  Abbreviation sym_bindings := sym_bindings (only parsing).
+  Abbreviation sym_bindings_static_names :=
+    sym_bindings_static_names (only parsing).
+  Abbreviation traverse_unit_groups := traverse_unit_groups (only parsing).
+  Abbreviation closure_node_exact := closure_node_exact (only parsing).
+End CE.
+Module CTP.
+  Import FlambdaReaperClosuresTablesProofs.
+  Abbreviation closure_let_self := closure_let_self (only parsing).
+  Abbreviation let_edges := let_edges (only parsing).
+  Abbreviation rebuild_repr_frag_refines_cc :=
+    rebuild_repr_frag_refines_cc (only parsing).
+  Abbreviation rebuild_repr_frag_observably :=
+    rebuild_repr_frag_observably (only parsing).
+  Abbreviation rebuild_repr_frag_local :=
+    rebuild_repr_frag_local (only parsing).
+End CTP.
+Module SP.
+  Import FlambdaReaperSolutionProofs.
+  Abbreviation mem_node_In := mem_node_In (only parsing).
+End SP.
 
 Ltac split_bools :=
   repeat match goal with

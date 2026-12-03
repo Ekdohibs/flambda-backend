@@ -49,8 +49,23 @@ From OxCamlFlambda2 Require FlambdaReaperSolutionProofs
   FlambdaReaperUnboxingRefinesCallsProofs.
 Import ListNotations.
 
-Module RUP := FlambdaReaperRegionsUnboxProofs.
-Module RCP := FlambdaReaperUnboxingRefinesCallsProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RUP.
+  Import FlambdaReaperRegionsUnboxProofs.
+  Abbreviation unboxed_fields_erase := unboxed_fields_erase (only parsing).
+  Abbreviation rebuild_unbox_mode_erase_commutes_with :=
+    rebuild_unbox_mode_erase_commutes_with (only parsing).
+  Abbreviation regions_not_unboxed_any_source :=
+    regions_not_unboxed_any_source (only parsing).
+  Abbreviation closed_regions_any_source :=
+    closed_regions_any_source (only parsing).
+End RUP.
+Module RCP.
+  Import FlambdaReaperUnboxingRefinesCallsProofs.
+  Abbreviation rebuild_unbox_fixed_refines_observably_local :=
+    rebuild_unbox_fixed_refines_observably_local (only parsing).
+End RCP.
 
 (* ======================================================================== *)
 (* The completed tables                                                     *)

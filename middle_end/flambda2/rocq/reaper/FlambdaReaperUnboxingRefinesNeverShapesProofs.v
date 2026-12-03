@@ -124,8 +124,20 @@ Qed.
 (* The first shape, admitted                                                *)
 (* ======================================================================== *)
 
-Module UE := FlambdaReaperUnboxing.Examples.
-Module N2P := FlambdaReaperUnboxingRefinesNever2Proofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module UE.
+  Import FlambdaReaperUnboxing.Examples.
+  Abbreviation interface := interface (only parsing).
+  Abbreviation no_local := no_local (only parsing).
+End UE.
+Module N2P.
+  Import FlambdaReaperUnboxingRefinesNever2Proofs.
+  Abbreviation rebuild_unbox_nr_ind2_refines_cc :=
+    rebuild_unbox_nr_ind2_refines_cc (only parsing).
+  Abbreviation rebuild_unbox_nr_ind2_refines_observably :=
+    rebuild_unbox_nr_ind2_refines_observably (only parsing).
+End N2P.
 
 Theorem never_partial2_example : never_partial2_example_statement.
 Proof.

@@ -141,8 +141,43 @@ From OxCamlFlambda2 Require FlambdaReaperPartialGroupsProofs
   FlambdaReaperUnboxingRefinesCallsSimProofs.
 Import ListNotations.
 
-Module PGP := FlambdaReaperPartialGroupsProofs.
-Module CSP := FlambdaReaperUnboxingRefinesCallsSimProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module PGP.
+  Import FlambdaReaperPartialGroupsProofs.
+  Abbreviation pa_bound := pa_bound (only parsing).
+  Abbreviation cont_rem_ok := cont_rem_ok (only parsing).
+  Abbreviation closure_called := closure_called (only parsing).
+  Abbreviation shape_over_ok := shape_over_ok (only parsing).
+  Abbreviation step_rem_ok := step_rem_ok (only parsing).
+  Abbreviation step_rem_ok_total := step_rem_ok_total (only parsing).
+  Abbreviation pa_inv_run := pa_inv_run (only parsing).
+  Abbreviation pa_inv_initial := pa_inv_initial (only parsing).
+  Abbreviation pa_ok_partial := pa_ok_partial (only parsing).
+  Abbreviation env_pa_ok_of := env_pa_ok_of (only parsing).
+End PGP.
+Module CSP.
+  Import FlambdaReaperUnboxingRefinesCallsSimProofs.
+  Abbreviation pshape := pshape (only parsing).
+  Abbreviation Psh_plain := Psh_plain (only parsing).
+  Abbreviation no_dead := no_dead (only parsing).
+  Abbreviation params_rel2 := params_rel2 (only parsing).
+  Abbreviation fits := fits (only parsing).
+  Abbreviation shape_kinds := shape_kinds (only parsing).
+  Abbreviation sks_follow2 := sks_follow2 (only parsing).
+  Abbreviation args_rel2 := args_rel2 (only parsing).
+  Abbreviation env_rel2 := env_rel2 (only parsing).
+  Abbreviation plain2 := plain2 (only parsing).
+  Abbreviation vrel := vrel (only parsing).
+  Abbreviation bind_vrel := bind_vrel (only parsing).
+  Abbreviation bind_params_other := bind_params_other (only parsing).
+  Abbreviation vrel_shape_kinds := vrel_shape_kinds (only parsing).
+  Abbreviation sks_follow2_statics := sks_follow2_statics (only parsing).
+  Abbreviation vrel_fits := vrel_fits (only parsing).
+  Abbreviation args_vrel := args_vrel (only parsing).
+  Abbreviation closure_one_no_over := closure_one_no_over (only parsing).
+  Abbreviation known_arity_no_over := known_arity_no_over (only parsing).
+End CSP.
 
 (* ======================================================================== *)
 (* The relation                                                             *)

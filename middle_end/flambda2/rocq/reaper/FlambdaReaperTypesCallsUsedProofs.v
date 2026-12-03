@@ -35,8 +35,28 @@ From OxCamlFlambda2 Require Import FlambdaReaperTypes
 From OxCamlFlambda2 Require FlambdaReaperTypesProofs
   FlambdaReaperTypesCallsProofs.
 
-Module TP := FlambdaReaperTypesProofs.
-Module CP := FlambdaReaperTypesCallsProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
+End TP.
+Module CP.
+  Import FlambdaReaperTypesCallsProofs.
+  Abbreviation unit_premises_used := unit_premises_used (only parsing).
+  Abbreviation unbox_calls_types_used_gen :=
+    unbox_calls_types_used_gen (only parsing).
+  Abbreviation repr_calls_types_used_gen :=
+    repr_calls_types_used_gen (only parsing).
+  Abbreviation plain_result_used_gen := plain_result_used_gen (only parsing).
+  Abbreviation cc_result_type_used_gen :=
+    cc_result_type_used_gen (only parsing).
+  Abbreviation unbox_calls_result_used_gen :=
+    unbox_calls_result_used_gen (only parsing).
+  Abbreviation calls_unboxed_result_used_gen :=
+    calls_unboxed_result_used_gen (only parsing).
+End CP.
 
 Theorem used_premises_instance : used_premises_instance_statement.
 Proof. exact CP.unit_premises_used. Qed.

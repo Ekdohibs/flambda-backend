@@ -68,10 +68,30 @@ From OxCamlFlambda2 Require FlambdaReaperUnboxingRefinesClosuresProofs
   FlambdaReaperTypesProofs.
 Import ListNotations.
 
-Module RCP := FlambdaReaperUnboxingRefinesClosuresProofs.
-Module RRP := FlambdaReaperUnboxingRefinesClosuresReachProofs.
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module TP := FlambdaReaperTypesProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RCP.
+  Import FlambdaReaperUnboxingRefinesClosuresProofs.
+  Abbreviation repr_reach_within_wraps_unit :=
+    repr_reach_within_wraps_unit (only parsing).
+  Abbreviation rebuild_repr_wraps_modes_with_refines_cc :=
+    rebuild_repr_wraps_modes_with_refines_cc (only parsing).
+  Abbreviation no_local_slots := no_local_slots (only parsing).
+End RCP.
+Module RRP.
+  Import FlambdaReaperUnboxingRefinesClosuresReachProofs.
+  Abbreviation first_flow := first_flow (only parsing).
+End RRP.
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation refines_observably_refines :=
+    refines_observably_refines (only parsing).
+End URP.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation rebuild_cc_with_types_refines_observably_local :=
+    rebuild_cc_with_types_refines_observably_local (only parsing).
+End TP.
 
 Theorem repr_wraps_holds_reach : repr_wraps_holds_reach_statement.
 Proof.

@@ -64,11 +64,38 @@ From OxCamlFlambda2Types Require FlambdaTypingEnvProofs
   FlambdaEnvAliasesProofs FlambdaBindingTime.
 Import ListNotations.
 
-Module RP := FlambdaReaperRebuildProofs.
-Module TP := FlambdaReaperTypesProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RP.
+  Import FlambdaReaperRebuildProofs.
+  Abbreviation rebuild_expr_cc_unchanged :=
+    rebuild_expr_cc_unchanged (only parsing).
+  Abbreviation static_constants_any_kind_arguments :=
+    static_constants_any_kind_arguments (only parsing).
+End RP.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation fixes_sound := fixes_sound (only parsing).
+  Abbreviation rewrite_result_type_sound_in :=
+    rewrite_result_type_sound_in (only parsing).
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
+  Abbreviation rewrite_symbol_type_sound_in :=
+    rewrite_symbol_type_sound_in (only parsing).
+  Abbreviation rewrite_unboxed_result_type_sound_in :=
+    rewrite_unboxed_result_type_sound_in (only parsing).
+End TP.
 Module CP := FlambdaReaperTypesCallsProofs.
-Module RT := FlambdaReaperTypesReturnsProofs.
-Module U := FlambdaReaperUnboxing.
+Module RT.
+  Import FlambdaReaperTypesReturnsProofs.
+  Abbreviation return_rebuilt := return_rebuilt (only parsing).
+  Abbreviation rewrite_result_type_at_sound_in :=
+    rewrite_result_type_at_sound_in (only parsing).
+End RT.
+Module U.
+  Import FlambdaReaperUnboxing.
+  Abbreviation bound_code_my_closures := bound_code_my_closures (only parsing).
+End U.
 
 (* ======================================================================== *)
 (* The plain rebuild and the rebuild with changes of calling convention     *)

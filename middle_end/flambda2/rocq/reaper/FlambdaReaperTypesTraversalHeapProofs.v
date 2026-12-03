@@ -80,11 +80,89 @@ From OxCamlFlambda2 Require FlambdaReaperUnboxing
   FlambdaReaperTypesTraversalHeapExitProofs.
 Import ListNotations.
 
-Module TP := FlambdaReaperTypesProofs.
-Module THP := FlambdaReaperTypesHeapProofs.
-Module TT := FlambdaReaperTypesTraversalProofs.
-Module TU := FlambdaReaperTypesTraversalUnaliasedProofs.
-Module THX := FlambdaReaperTypesTraversalHeapExitProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation rewrite_changed_type_sound_slots :=
+    rewrite_changed_type_sound_slots (only parsing).
+  Abbreviation rewrite_changed_type_sound_slots_landed :=
+    rewrite_changed_type_sound_slots_landed (only parsing).
+  Abbreviation fixes_sound := fixes_sound (only parsing).
+  Abbreviation least_either := least_either (only parsing).
+  Abbreviation rewrite_unboxed_result_type_sound_in :=
+    rewrite_unboxed_result_type_sound_in (only parsing).
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
+  Abbreviation step_impl := step_impl (only parsing).
+  Abbreviation rebuilt_changed_of_closed :=
+    rebuilt_changed_of_closed (only parsing).
+  Abbreviation for_all_bindings_impl := for_all_bindings_impl (only parsing).
+  Abbreviation value_slot_rebuilt_impl :=
+    value_slot_rebuilt_impl (only parsing).
+  Abbreviation fields_rebuilt_impl := fields_rebuilt_impl (only parsing).
+  Abbreviation field_rebuilt_impl := field_rebuilt_impl (only parsing).
+  Abbreviation rewrite_stored_type_sound_slots :=
+    rewrite_stored_type_sound_slots (only parsing).
+  Abbreviation rewrite_stored_type_sound_slots_landed :=
+    rewrite_stored_type_sound_slots_landed (only parsing).
+  Abbreviation static_step_impl := static_step_impl (only parsing).
+  Abbreviation rebuilt_static_changed_of_closed :=
+    rebuilt_static_changed_of_closed (only parsing).
+  Abbreviation rewrite_static_type_sound_slots :=
+    rewrite_static_type_sound_slots (only parsing).
+  Abbreviation rewrite_static_type_sound_slots_landed :=
+    rewrite_static_type_sound_slots_landed (only parsing).
+End TP.
+Module THP.
+  Import FlambdaReaperTypesHeapProofs.
+  Abbreviation erase_kind := erase_kind (only parsing).
+  Abbreviation type_satisfied_erase := type_satisfied_erase (only parsing).
+  Abbreviation lookup_erase_slots := lookup_erase_slots (only parsing).
+  Abbreviation closure_in_set_erase := closure_in_set_erase (only parsing).
+  Abbreviation typing_env_satisfied_strictly_erase :=
+    typing_env_satisfied_strictly_erase (only parsing).
+  Abbreviation env_in_fragment_erase := env_in_fragment_erase (only parsing).
+  Abbreviation statics_allocated_erase :=
+    statics_allocated_erase (only parsing).
+  Abbreviation statics_rebuilt_heap_erase :=
+    statics_rebuilt_heap_erase (only parsing).
+  Abbreviation static_sets_whole_erase :=
+    static_sets_whole_erase (only parsing).
+  Abbreviation copies_valued_erase := copies_valued_erase (only parsing).
+  Abbreviation type_in_fragment_erase := type_in_fragment_erase (only parsing).
+  Abbreviation rebuilt_value_heap_erase :=
+    rebuilt_value_heap_erase (only parsing).
+  Abbreviation lookup_erase_env := lookup_erase_env (only parsing).
+  Abbreviation fields_rebuilt_map := fields_rebuilt_map (only parsing).
+  Abbreviation lookup_erase_statics := lookup_erase_statics (only parsing).
+  Abbreviation unaliased_types_end_to_end_term_heap_local_gen :=
+    unaliased_types_end_to_end_term_heap_local_gen (only parsing).
+  Abbreviation types_end_to_end_term_heap_local_gen :=
+    types_end_to_end_term_heap_local_gen (only parsing).
+  Abbreviation unaliased_types_end_to_end_term_heap_gen :=
+    unaliased_types_end_to_end_term_heap_gen (only parsing).
+  Abbreviation types_end_to_end_term_heap_gen :=
+    types_end_to_end_term_heap_gen (only parsing).
+End THP.
+Module TT.
+  Import FlambdaReaperTypesTraversalProofs.
+  Abbreviation traversal_props_heap := traversal_props_heap (only parsing).
+  Abbreviation reprs_of_sets_derived := reprs_of_sets_derived (only parsing).
+  Abbreviation block_fields_of_one_kind_traversal :=
+    block_fields_of_one_kind_traversal (only parsing).
+  Abbreviation changed_closures_one_allocation_unaliased :=
+    changed_closures_one_allocation_unaliased (only parsing).
+End TT.
+Module TU.
+  Import FlambdaReaperTypesTraversalUnaliasedProofs.
+  Abbreviation closures_unaliased_traversal_heap :=
+    closures_unaliased_traversal_heap (only parsing).
+End TU.
+Module THX.
+  Import FlambdaReaperTypesTraversalHeapExitProofs.
+  Abbreviation unbox_exit_heap := unbox_exit_heap (only parsing).
+End THX.
 
 Local Abbreviation er := erase_locations.
 

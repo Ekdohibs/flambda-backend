@@ -74,10 +74,113 @@ Import ListNotations.
 
 Module ParamsTraversal.
 
-Module AW := FlambdaReaperLeastProofs.AutoWidgets.
-Module KW := FlambdaReaperWrapperAutoProofs.KnownWitnesses.
-Module UT := FlambdaReaperUnusedCodeTraversalProofs.
-Module CH := FlambdaReaperIndirectDeadFramesTraversalProofs.Chains.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module AW.
+  Import FlambdaReaperLeastProofs.AutoWidgets.
+  Abbreviation made_lt := made_lt (only parsing).
+  Abbreviation not_made := not_made (only parsing).
+  Abbreviation into_nodes := into_nodes (only parsing).
+  Abbreviation note_simple_fields := note_simple_fields (only parsing).
+  Abbreviation fresh_list_spec := fresh_list_spec (only parsing).
+  Abbreviation note_simples_fields := note_simples_fields (only parsing).
+  Abbreviation not_made_simple := not_made_simple (only parsing).
+  Abbreviation indexed_in := indexed_in (only parsing).
+End AW.
+Module KW.
+  Import FlambdaReaperWrapperAutoProofs.KnownWitnesses.
+  Abbreviation ext := ext (only parsing).
+  Abbreviation env_good := env_good (only parsing).
+  Abbreviation ext_traverse_named := ext_traverse_named (only parsing).
+  Abbreviation ext_traverse_static_binding :=
+    ext_traverse_static_binding (only parsing).
+  Abbreviation ext_apply_cont_deps := ext_apply_cont_deps (only parsing).
+  Abbreviation ext_traverse_switch := ext_traverse_switch (only parsing).
+  Abbreviation ext_exn_handler_deps := ext_exn_handler_deps (only parsing).
+  Abbreviation ext_traverse_apply := ext_traverse_apply (only parsing).
+End KW.
+Module UT.
+  Import FlambdaReaperUnusedCodeTraversalProofs.
+  Abbreviation other_params := other_params (only parsing).
+  Abbreviation handler_other_params := handler_other_params (only parsing).
+  Abbreviation perm_app4 := perm_app4 (only parsing).
+  Abbreviation perm_flat_map := perm_flat_map (only parsing).
+  Abbreviation mc_of := mc_of (only parsing).
+  Abbreviation bound_once_split := bound_once_split (only parsing).
+  Abbreviation params_perm := params_perm (only parsing).
+  Abbreviation V0 := V0 (only parsing).
+  Abbreviation var_fact := var_fact (only parsing).
+  Abbreviation var_ok := var_ok (only parsing).
+  Abbreviation venv := venv (only parsing).
+  Abbreviation vsafe := vsafe (only parsing).
+  Abbreviation vsafe_traverse_named := vsafe_traverse_named (only parsing).
+  Abbreviation set_closures_lets := set_closures_lets (only parsing).
+  Abbreviation vsafe_traverse_static_binding :=
+    vsafe_traverse_static_binding (only parsing).
+  Abbreviation vsafe_apply_cont_deps := vsafe_apply_cont_deps (only parsing).
+  Abbreviation vsafe_traverse_switch := vsafe_traverse_switch (only parsing).
+  Abbreviation vsafe_exn_handler_deps := vsafe_exn_handler_deps (only parsing).
+  Abbreviation vsafe0 := vsafe0 (only parsing).
+  Abbreviation vsafe_vsafe0 := vsafe_vsafe0 (only parsing).
+  Abbreviation vsafe0_trans := vsafe0_trans (only parsing).
+  Abbreviation vsafe0_add_apply := vsafe0_add_apply (only parsing).
+  Abbreviation var_ok_made := var_ok_made (only parsing).
+  Abbreviation vsafe_note_simple := vsafe_note_simple (only parsing).
+  Abbreviation vsafe_make_known := vsafe_make_known (only parsing).
+  Abbreviation vsafe_trans := vsafe_trans (only parsing).
+  Abbreviation vsafe_add_facts := vsafe_add_facts (only parsing).
+  Abbreviation vsafe_refl := vsafe_refl (only parsing).
+  Abbreviation vsafe_make_unknown := vsafe_make_unknown (only parsing).
+  Abbreviation vsafe_find_cont := vsafe_find_cont (only parsing).
+  Abbreviation vsafe_same := vsafe_same (only parsing).
+  Abbreviation vsafe_note_simples := vsafe_note_simples (only parsing).
+  Abbreviation vsafe_prepare_code := vsafe_prepare_code (only parsing).
+  Abbreviation resolve_facts := resolve_facts (only parsing).
+  Abbreviation apply_dep_fact_cases := apply_dep_fact_cases (only parsing).
+  Abbreviation into_alias_for_caller := into_alias_for_caller (only parsing).
+End UT.
+Module CH.
+  Import FlambdaReaperIndirectDeadFramesTraversalProofs.Chains.
+  Abbreviation nodes_of := nodes_of (only parsing).
+  Abbreviation code_dep_nodes := code_dep_nodes (only parsing).
+  Abbreviation flat_in := flat_in (only parsing).
+  Abbreviation apply_dep_nodes := apply_dep_nodes (only parsing).
+  Abbreviation good := good (only parsing).
+  Abbreviation env_good := env_good (only parsing).
+  Abbreviation env_good_grows := env_good_grows (only parsing).
+  Abbreviation in_cd_known := in_cd_known (only parsing).
+  Abbreviation ok_node := ok_node (only parsing).
+  Abbreviation ext := ext (only parsing).
+  Abbreviation ok_node_mono := ok_node_mono (only parsing).
+  Abbreviation ext_traverse_named := ext_traverse_named (only parsing).
+  Abbreviation ext_traverse_static_binding :=
+    ext_traverse_static_binding (only parsing).
+  Abbreviation ext_apply_cont_deps := ext_apply_cont_deps (only parsing).
+  Abbreviation ext_traverse_switch := ext_traverse_switch (only parsing).
+  Abbreviation ext_exn_handler_deps := ext_exn_handler_deps (only parsing).
+  Abbreviation fresh_list_nodup := fresh_list_nodup (only parsing).
+  Abbreviation fresh_list_length := fresh_list_length (only parsing).
+  Abbreviation map_snd_combine := map_snd_combine (only parsing).
+  Abbreviation sep_ok := sep_ok (only parsing).
+  Abbreviation deps_spec := deps_spec (only parsing).
+  Abbreviation ok_made := ok_made (only parsing).
+  Abbreviation ok_not_made := ok_not_made (only parsing).
+  Abbreviation ext_call_known := ext_call_known (only parsing).
+  Abbreviation ext_find_cont := ext_find_cont (only parsing).
+  Abbreviation ext_next := ext_next (only parsing).
+  Abbreviation ext_trans := ext_trans (only parsing).
+  Abbreviation fresh_spec := fresh_spec (only parsing).
+  Abbreviation ext_note_simples := ext_note_simples (only parsing).
+  Abbreviation ext_add_facts := ext_add_facts (only parsing).
+  Abbreviation ok_simple := ok_simple (only parsing).
+  Abbreviation fresh_in := fresh_in (only parsing).
+  Abbreviation ext_prepare_code := ext_prepare_code (only parsing).
+  Abbreviation in_cd_my := in_cd_my (only parsing).
+  Abbreviation ext_add_fact := ext_add_fact (only parsing).
+  Abbreviation ok_good := ok_good (only parsing).
+  Abbreviation in_cd_unknown := in_cd_unknown (only parsing).
+  Abbreviation only_alias_into_of := only_alias_into_of (only parsing).
+End CH.
 
 Abbreviation made_lt := AW.made_lt.
 Abbreviation not_made := AW.not_made.
@@ -1966,7 +2069,15 @@ Proof.
   - intros params md handler IH H. exact (IH H).
 Qed.
 
-Module FP := FlambdaReaperFlowProofs.
+Module FP.
+  Import FlambdaReaperFlowProofs.
+  Abbreviation initial_env := initial_env (only parsing).
+  Abbreviation initial_acc := initial_acc (only parsing).
+  Abbreviation traverse_makes := traverse_makes (only parsing).
+  Abbreviation resolve_delayed_deps_spec :=
+    resolve_delayed_deps_spec (only parsing).
+  Abbreviation traverse_unit_eq := traverse_unit_eq (only parsing).
+End FP.
 
 Lemma params_nodup (cd : code_dep) :
   NoDup (code_dep_nodes cd) -> NoDup (cd_params cd).
@@ -2285,9 +2396,22 @@ End ParamsTraversal.
 (* The statements                                                           *)
 (* ======================================================================== *)
 
-Module PT := ParamsTraversal.
-Module TP := FlambdaReaperTypesProofs.
-Module PP := FlambdaReaperTypesParamsProofs.
+Module PT.
+  Import ParamsTraversal.
+  Abbreviation params_aliased_traversal_proof :=
+    params_aliased_traversal_proof (only parsing).
+End PT.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation fixes_sound := fixes_sound (only parsing).
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
+End TP.
+Module PP.
+  Import FlambdaReaperTypesParamsProofs.
+  Abbreviation plain_param_gen := plain_param_gen (only parsing).
+  Abbreviation cc_param_type_gen := cc_param_type_gen (only parsing).
+End PP.
 
 Theorem params_aliased_traversal : params_aliased_traversal_statement.
 Proof. exact PT.params_aliased_traversal_proof. Qed.

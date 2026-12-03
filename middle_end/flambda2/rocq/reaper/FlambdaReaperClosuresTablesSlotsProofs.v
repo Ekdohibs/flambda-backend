@@ -53,13 +53,62 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs FlambdaReaperTypesProofs
 From OxCamlFlambda2 Require Import FlambdaReaperSolutionProofs.
 Import ListNotations.
 
-Module TP := FlambdaReaperTypesProofs.
-Module TTP := FlambdaReaperTypesTraversalProofs.
-Module FP := FlambdaReaperFlowProofs.
-Module CE := FlambdaReaperClosuresExactProofs.
-Module RP := FlambdaReaperRebuildProofs.
-Module CTP := FlambdaReaperClosuresTablesProofs.
-Module FTP := FlambdaReaperClosuresTablesFieldsProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module TTP.
+  Import FlambdaReaperTypesTraversalProofs.
+  Abbreviation function_slots_mutual_traversal :=
+    function_slots_mutual_traversal (only parsing).
+End TTP.
+Module FP.
+  Import FlambdaReaperFlowProofs.
+  Abbreviation expr_handler_ind := expr_handler_ind (only parsing).
+End FP.
+Module CE.
+  Import FlambdaReaperClosuresExactProofs.
+  Abbreviation ns_ok := ns_ok (only parsing).
+  Abbreviation closures_of_set_spec := closures_of_set_spec (only parsing).
+  Abbreviation record_set_group := record_set_group (only parsing).
+  Abbreviation sg_bases := sg_bases (only parsing).
+  Abbreviation nodup_same := nodup_same (only parsing).
+  Abbreviation set_closures_projs := set_closures_projs (only parsing).
+  Abbreviation binding_no_old_sets := binding_no_old_sets (only parsing).
+  Abbreviation ns_traverse_static_binding :=
+    ns_traverse_static_binding (only parsing).
+  Abbreviation no_old_sets := no_old_sets (only parsing).
+  Abbreviation ns_traverse_named := ns_traverse_named (only parsing).
+  Abbreviation ns_code_aliases := ns_code_aliases (only parsing).
+  Abbreviation ns_fold := ns_fold (only parsing).
+  Abbreviation ns_prepare_binding := ns_prepare_binding (only parsing).
+  Abbreviation ns_exn_handler_deps := ns_exn_handler_deps (only parsing).
+  Abbreviation ns_traverse_apply := ns_traverse_apply (only parsing).
+  Abbreviation ns_apply_cont_deps := ns_apply_cont_deps (only parsing).
+  Abbreviation ns_traverse_switch := ns_traverse_switch (only parsing).
+  Abbreviation fragment_no_old_sets := fragment_no_old_sets (only parsing).
+  Abbreviation constructor_of_list := constructor_of_list (only parsing).
+  Abbreviation ns_fresh := ns_fresh (only parsing).
+  Abbreviation ns_add_fact := ns_add_fact (only parsing).
+  Abbreviation ns_resolve := ns_resolve (only parsing).
+  Abbreviation sym_bindings := sym_bindings (only parsing).
+  Abbreviation sym_bindings_static_names :=
+    sym_bindings_static_names (only parsing).
+  Abbreviation traverse_unit_groups := traverse_unit_groups (only parsing).
+  Abbreviation closure_node_exact := closure_node_exact (only parsing).
+End CE.
+Module RP.
+  Import FlambdaReaperRebuildProofs.
+  Abbreviation node_exact := node_exact (only parsing).
+End RP.
+Module FTP.
+  Import FlambdaReaperClosuresTablesFieldsProofs.
+  Abbreviation field_origin := field_origin (only parsing).
+  Abbreviation rebuild_repr_frag2_refines_cc :=
+    rebuild_repr_frag2_refines_cc (only parsing).
+  Abbreviation rebuild_repr_frag2_observably :=
+    rebuild_repr_frag2_observably (only parsing).
+  Abbreviation rebuild_repr_frag2_local :=
+    rebuild_repr_frag2_local (only parsing).
+End FTP.
 
 Ltac split_bools :=
   repeat match goal with

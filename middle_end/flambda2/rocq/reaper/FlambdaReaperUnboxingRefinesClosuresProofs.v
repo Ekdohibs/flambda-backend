@@ -163,10 +163,72 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs
   FlambdaSubkindProofs.
 Import ListNotations.
 
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module UW := FlambdaReaperUnboxingRefinesProofs.WithoutUnboxing.
-Module CSP := FlambdaReaperUnboxingRefinesCallsSimProofs.
-Module URCP := FlambdaReaperUnboxingRefinesCallsProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module UW.
+  Import FlambdaReaperUnboxingRefinesProofs.WithoutUnboxing.
+  Abbreviation kinds_agree := kinds_agree (only parsing).
+  Abbreviation freshen_params := freshen_params (only parsing).
+  Abbreviation map_fst_combine' := map_fst_combine' (only parsing).
+  Abbreviation names_from_length := names_from_length (only parsing).
+  Abbreviation combine_firstn := combine_firstn (only parsing).
+  Abbreviation args_are_params_wrapper :=
+    args_are_params_wrapper (only parsing).
+  Abbreviation wrapper_args_firstn := wrapper_args_firstn (only parsing).
+  Abbreviation kinds_agree_keep := kinds_agree_keep (only parsing).
+End UW.
+Module CSP.
+  Import FlambdaReaperUnboxingRefinesCallsSimProofs.
+  Abbreviation pshape := pshape (only parsing).
+  Abbreviation bind_params_other := bind_params_other (only parsing).
+  Abbreviation bind_params_length := bind_params_length (only parsing).
+  Abbreviation bind_params_some := bind_params_some (only parsing).
+  Abbreviation shape_kinds := shape_kinds (only parsing).
+  Abbreviation leaves_kinds := leaves_kinds (only parsing).
+  Abbreviation params_rel2 := params_rel2 (only parsing).
+  Abbreviation fits := fits (only parsing).
+  Abbreviation Psh_plain := Psh_plain (only parsing).
+  Abbreviation params_rel2_plain := params_rel2_plain (only parsing).
+  Abbreviation plain2 := plain2 (only parsing).
+  Abbreviation Psh_unboxed := Psh_unboxed (only parsing).
+  Abbreviation params_rel2_unboxed := params_rel2_unboxed (only parsing).
+  Abbreviation plain_simple2 := plain_simple2 (only parsing).
+  Abbreviation args_rel2 := args_rel2 (only parsing).
+  Abbreviation args_rel2_beyond := args_rel2_beyond (only parsing).
+  Abbreviation args_rel2_plain := args_rel2_plain (only parsing).
+  Abbreviation args_rel2_unboxed := args_rel2_unboxed (only parsing).
+  Abbreviation sks_follow2 := sks_follow2 (only parsing).
+  Abbreviation sks_follow2_nothing := sks_follow2_nothing (only parsing).
+  Abbreviation sks_follow2_stated := sks_follow2_stated (only parsing).
+  Abbreviation sks_rel2_follow := sks_rel2_follow (only parsing).
+End CSP.
+Module URCP.
+  Import FlambdaReaperUnboxingRefinesCallsProofs.
+  Abbreviation pshape_of := pshape_of (only parsing).
+  Abbreviation code_link := code_link (only parsing).
+  Abbreviation decisions_link := decisions_link (only parsing).
+  Abbreviation list_sum_unarize := list_sum_unarize (only parsing).
+  Abbreviation decisions_kinds_prepend :=
+    decisions_kinds_prepend (only parsing).
+  Abbreviation same_paths_eq := same_paths_eq (only parsing).
+  Abbreviation pdescs_of_firstn := pdescs_of_firstn (only parsing).
+  Abbreviation pdescs_of_skipn := pdescs_of_skipn (only parsing).
+  Abbreviation forall2_firstn_skipn := forall2_firstn_skipn (only parsing).
+  Abbreviation forallb_firstn_skipn := forallb_firstn_skipn (only parsing).
+  Abbreviation get_args_count := get_args_count (only parsing).
+  Abbreviation args_rel2_app := args_rel2_app (only parsing).
+  Abbreviation shape_kinds_app := shape_kinds_app (only parsing).
+  Abbreviation arity_groups_eq := arity_groups_eq (only parsing).
+  Abbreviation unarize_arity_of_groups :=
+    unarize_arity_of_groups (only parsing).
+  Abbreviation unarize_grouped_u := unarize_grouped_u (only parsing).
+  Abbreviation pdescs_of_length := pdescs_of_length (only parsing).
+  Abbreviation code_sks_rel2 := code_sks_rel2 (only parsing).
+  Abbreviation no_dead_code := no_dead_code (only parsing).
+  Abbreviation flat_map_decision_params :=
+    flat_map_decision_params (only parsing).
+  Abbreviation prepend_first_length := prepend_first_length (only parsing).
+End URCP.
 Local Abbreviation names_from := FlambdaFreshQuantifierSpec.names_from.
 
 (* ======================================================================== *)

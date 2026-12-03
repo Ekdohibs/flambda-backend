@@ -405,7 +405,21 @@ Module CallsHeapTypesExample.
 
 Local Open Scope positive_scope.
 
-Module CH := FlambdaReaperUnboxingRefinesCallsHeapSpec.CallsHeapExample.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module CH.
+  Import FlambdaReaperUnboxingRefinesCallsHeapSpec.CallsHeapExample.
+  Abbreviation unit_expr := unit_expr (only parsing).
+  Abbreviation tables := tables (only parsing).
+  Abbreviation cannot_change := cannot_change (only parsing).
+  Abbreviation dominated := dominated (only parsing).
+  Abbreviation to_unbox := to_unbox (only parsing).
+  Abbreviation facts := facts (only parsing).
+  Abbreviation rebuilt := rebuilt (only parsing).
+  Abbreviation callee := callee (only parsing).
+  Abbreviation store := store (only parsing).
+  Abbreviation heap_at_exit := heap_at_exit (only parsing).
+End CH.
 
 (* The set of closures of [x60]. *)
 Definition sets : list set_of_closures :=

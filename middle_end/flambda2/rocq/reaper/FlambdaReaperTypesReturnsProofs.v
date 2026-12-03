@@ -74,10 +74,36 @@ From OxCamlFlambda2Types Require FlambdaTypingEnvProofs
   FlambdaEnvAliasesProofs FlambdaBindingTime.
 Import ListNotations.
 
-Module RP := FlambdaReaperRebuildProofs.
-Module TP := FlambdaReaperTypesProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RP.
+  Import FlambdaReaperRebuildProofs.
+  Abbreviation in_fragment := in_fragment (only parsing).
+  Abbreviation traverse_unit_keeps := traverse_unit_keeps (only parsing).
+  Abbreviation rebuild_expr_cc_unchanged :=
+    rebuild_expr_cc_unchanged (only parsing).
+  Abbreviation static_constants_any_kind_arguments :=
+    static_constants_any_kind_arguments (only parsing).
+End RP.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation fixes_sound := fixes_sound (only parsing).
+  Abbreviation least_either := least_either (only parsing).
+  Abbreviation find_with_kind := find_with_kind (only parsing).
+  Abbreviation find_fragment := find_fragment (only parsing).
+  Abbreviation rewrite_sound := rewrite_sound (only parsing).
+  Abbreviation least_closed_tables := least_closed_tables (only parsing).
+  Abbreviation metadata_for_name_at := metadata_for_name_at (only parsing).
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
+  Abbreviation unknown_fragment := unknown_fragment (only parsing).
+End TP.
 Module CP := FlambdaReaperTypesCallsProofs.
-Module DF := FlambdaReaperDeadFramesProofs.
+Module DF.
+  Import FlambdaReaperDeadFramesProofs.
+  Abbreviation applies_to_edges := applies_to_edges (only parsing).
+  Abbreviation combine_nth_in := combine_nth_in (only parsing).
+End DF.
 
 (* ======================================================================== *)
 (* The flow at a return                                                     *)

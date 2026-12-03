@@ -84,13 +84,85 @@ From OxCamlFlambda2Types Require FlambdaTypeMeaningProofs
   FlambdaEnvAliasesProofs.
 Import ListNotations.
 
-Module RP := FlambdaReaperRebuildProofs.
-Module TP := FlambdaReaperTypesProofs.
-Module CX := FlambdaReaperTypesCallsExitProofs.
-Module U := FlambdaReaperUnboxing.
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module UCS := FlambdaReaperUnboxingRefinesCallsSimProofs.
-Module UVP := FlambdaReaperTypesUsedValuesProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RP.
+  Import FlambdaReaperRebuildProofs.
+  Abbreviation state_no_location := state_no_location (only parsing).
+  Abbreviation free_step_no_location := free_step_no_location (only parsing).
+  Abbreviation related := related (only parsing).
+  Abbreviation env_no_location_of := env_no_location_of (only parsing).
+  Abbreviation statics_no_location_of := statics_no_location_of (only parsing).
+  Abbreviation no_location_iff := no_location_iff (only parsing).
+  Abbreviation any_kind_arguments_checked :=
+    any_kind_arguments_checked (only parsing).
+  Abbreviation calls_kinded := calls_kinded (only parsing).
+  Abbreviation calls_kinded_of_results :=
+    calls_kinded_of_results (only parsing).
+  Abbreviation no_types_deps := no_types_deps (only parsing).
+  Abbreviation no_types_conts := no_types_conts (only parsing).
+  Abbreviation flow_fragment_free := flow_fragment_free (only parsing).
+  Abbreviation in_fragment_parts := in_fragment_parts (only parsing).
+  Abbreviation answered_h := answered_h (only parsing).
+  Abbreviation rebuild_expr_cc_unchanged :=
+    rebuild_expr_cc_unchanged (only parsing).
+  Abbreviation static_constants_any_kind_arguments :=
+    static_constants_any_kind_arguments (only parsing).
+End RP.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation rel_rebuilt_value := rel_rebuilt_value (only parsing).
+  Abbreviation statics_rel_whole := statics_rel_whole (only parsing).
+  Abbreviation least_either := least_either (only parsing).
+  Abbreviation fixes_sound := fixes_sound (only parsing).
+  Abbreviation rewrite_result_type_sound_in :=
+    rewrite_result_type_sound_in (only parsing).
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
+  Abbreviation rewrite_symbol_type_sound_in :=
+    rewrite_symbol_type_sound_in (only parsing).
+  Abbreviation rewrite_unboxed_result_type_sound_in :=
+    rewrite_unboxed_result_type_sound_in (only parsing).
+  Abbreviation unknown_fragment := unknown_fragment (only parsing).
+End TP.
+Module CX.
+  Import FlambdaReaperTypesCallsExitProofs.
+  Abbreviation cc_reach := cc_reach (only parsing).
+  Abbreviation uc_of_calls := uc_of_calls (only parsing).
+  Abbreviation uc_reach := uc_reach (only parsing).
+  Abbreviation uc_exit := uc_exit (only parsing).
+End CX.
+Module U.
+  Import FlambdaReaperUnboxing.
+  Abbreviation unboxed_fields := unboxed_fields (only parsing).
+  Abbreviation fields_leaves := fields_leaves (only parsing).
+  Abbreviation unit_unboxed_fields := unit_unboxed_fields (only parsing).
+  Abbreviation bound_code_my_closures := bound_code_my_closures (only parsing).
+End U.
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation fields_hold := fields_hold (only parsing).
+  Abbreviation plain_variable := plain_variable (only parsing).
+  Abbreviation unit_unboxed_fields_fresh :=
+    unit_unboxed_fields_fresh (only parsing).
+End URP.
+Module UCS.
+  Import FlambdaReaperUnboxingRefinesCallsSimProofs.
+  Abbreviation code_shape := code_shape (only parsing).
+  Abbreviation related2 := related2 (only parsing).
+  Abbreviation env_rel2 := env_rel2 (only parsing).
+  Abbreviation fields_leaves_paths := fields_leaves_paths (only parsing).
+  Abbreviation plain2 := plain2 (only parsing).
+End UCS.
+Module UVP.
+  Import FlambdaReaperTypesUsedValuesProofs.
+  Abbreviation statics_rel_rebuilt_used :=
+    statics_rel_rebuilt_used (only parsing).
+  Abbreviation unit_of_values_with_runs :=
+    unit_of_values_with_runs (only parsing).
+  Abbreviation unit_of_values_with_instance :=
+    unit_of_values_with_instance (only parsing).
+End UVP.
 
 (* ======================================================================== *)
 (* Static values                                                            *)
@@ -1096,7 +1168,12 @@ Qed.
 (* With changes of representation                                           *)
 (* ======================================================================== *)
 
-Module RX := FlambdaReaperTypesReprExitProofs.
+Module RX.
+  Import FlambdaReaperTypesReprExitProofs.
+  Abbreviation repr_calls_rr := repr_calls_rr (only parsing).
+  Abbreviation rr_exit := rr_exit (only parsing).
+  Abbreviation rr_values := rr_values (only parsing).
+End RX.
 
 (* Where the unit exits, the unit rebuilt with unboxing and changes of
    representation exits through the same continuation with the same

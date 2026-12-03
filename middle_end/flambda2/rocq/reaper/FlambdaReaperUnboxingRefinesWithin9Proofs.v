@@ -114,16 +114,99 @@ From OxCamlFlambda2 Require Import FlambdaReaperLeastSpec
   FlambdaReaperUnboxingRefinesWithin5SimProofs.
 Import ListNotations.
 
-Module W2P := FlambdaReaperUnboxingRefinesWithin2Proofs.
-Module W3P := FlambdaReaperUnboxingRefinesWithin3Proofs.
-Module W6P := FlambdaReaperUnboxingRefinesWithin6Proofs.
-Module W6PP := FlambdaReaperUnboxingRefinesWithin6PoisonProofs.
-Module W7P := FlambdaReaperUnboxingRefinesWithin7Proofs.
-Module W8PP := FlambdaReaperUnboxingRefinesWithin8PoisonProofs.
-Module W8S := FlambdaReaperUnboxingRefinesWithin8SimProofs.
-Module W8P := FlambdaReaperUnboxingRefinesWithin8Proofs.
-Module W9PP := FlambdaReaperUnboxingRefinesWithin9PoisonProofs.
-Module TRE := TupledReadExample.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module W2P.
+  Import FlambdaReaperUnboxingRefinesWithin2Proofs.
+  Abbreviation renamed_variable := renamed_variable (only parsing).
+End W2P.
+Module W3P.
+  Import FlambdaReaperUnboxingRefinesWithin3Proofs.
+  Abbreviation in_rename3 := in_rename3 (only parsing).
+  Abbreviation inb_In := inb_In (only parsing).
+  Abbreviation renamed_all_constants := renamed_all_constants (only parsing).
+  Abbreviation P_has_usage := P_has_usage (only parsing).
+  Abbreviation unused_has_usage := unused_has_usage (only parsing).
+  Abbreviation P_has_source_S := P_has_source_S (only parsing).
+  Abbreviation P_has_source_U := P_has_source_U (only parsing).
+  Abbreviation in_unused := in_unused (only parsing).
+  Abbreviation P_any_source := P_any_source (only parsing).
+  Abbreviation P_any_usage := P_any_usage (only parsing).
+  Abbreviation poison_argument_spec := poison_argument_spec (only parsing).
+  Abbreviation poison_constructor_spec :=
+    poison_constructor_spec (only parsing).
+  Abbreviation facts_poison_graph := facts_poison_graph (only parsing).
+  Abbreviation poison_graph := poison_graph (only parsing).
+  Abbreviation flow_reach2_used := flow_reach2_used (only parsing).
+  Abbreviation over_reach_used := over_reach_used (only parsing).
+  Abbreviation rem_reach_used := rem_reach_used (only parsing).
+  Abbreviation P_any_source_false := P_any_source_false (only parsing).
+  Abbreviation P_alias := P_alias (only parsing).
+End W3P.
+Module W6P.
+  Import FlambdaReaperUnboxingRefinesWithin6Proofs.
+  Abbreviation aliases_of_callees := aliases_of_callees (only parsing).
+  Abbreviation facts_poison_of_within := facts_poison_of_within (only parsing).
+  Abbreviation rebuilt_graph_renamed := rebuilt_graph_renamed (only parsing).
+End W6P.
+Module W6PP.
+  Import FlambdaReaperUnboxingRefinesWithin6PoisonProofs.
+  Abbreviation all_good := all_good (only parsing).
+  Abbreviation ag_resolve := ag_resolve (only parsing).
+  Abbreviation ag_add := ag_add (only parsing).
+  Abbreviation prepare_fold_facts := prepare_fold_facts (only parsing).
+  Abbreviation shape_traverse := shape_traverse (only parsing).
+  Abbreviation ag_traverse_bindings := ag_traverse_bindings (only parsing).
+  Abbreviation ag_prepare_bindings := ag_prepare_bindings (only parsing).
+  Abbreviation ag_start := ag_start (only parsing).
+  Abbreviation good := good (only parsing).
+  Abbreviation nodes_constructor := nodes_constructor (only parsing).
+End W6PP.
+Module W7P.
+  Import FlambdaReaperUnboxingRefinesWithin7Proofs.
+  Abbreviation plain_callees_used := plain_callees_used (only parsing).
+End W7P.
+Module W8PP.
+  Import FlambdaReaperUnboxingRefinesWithin8PoisonProofs.
+  Abbreviation in_reached := in_reached (only parsing).
+  Abbreviation asked_reader := asked_reader (only parsing).
+  Abbreviation reached_poison_ok_spec := reached_poison_ok_spec (only parsing).
+  Abbreviation of_P0 := of_P0 (only parsing).
+  Abbreviation asked_aias := asked_aias (only parsing).
+End W8PP.
+Module W8S.
+  Import FlambdaReaperUnboxingRefinesWithin8SimProofs.
+  Abbreviation plain_unit_facts_rebuilt :=
+    plain_unit_facts_rebuilt (only parsing).
+  Abbreviation args_kept_rebuilt := args_kept_rebuilt (only parsing).
+End W8S.
+Module W8P.
+  Import FlambdaReaperUnboxingRefinesWithin8Proofs.
+  Abbreviation s_alias_tables := s_alias_tables (only parsing).
+  Abbreviation pairs_of_x30 := pairs_of_x30 (only parsing).
+  Abbreviation poison_ok_parts := poison_ok_parts (only parsing).
+  Abbreviation in_rename_alias := in_rename_alias (only parsing).
+  Abbreviation in_rename_param := in_rename_param (only parsing).
+  Abbreviation plain_analysis_within_reached_first :=
+    plain_analysis_within_reached_first (only parsing).
+End W8P.
+Module W9PP.
+  Import FlambdaReaperUnboxingRefinesWithin9PoisonProofs.
+  Abbreviation of_P0 := of_P0 (only parsing).
+  Abbreviation asked_aias := asked_aias (only parsing).
+  Abbreviation read_of_reached := read_of_reached (only parsing).
+  Abbreviation read_poison_ok_spec := read_poison_ok_spec (only parsing).
+  Abbreviation read_closed_graph := read_closed_graph (only parsing).
+  Abbreviation read_local_reads_used := read_local_reads_used (only parsing).
+  Abbreviation read_reach := read_reach (only parsing).
+End W9PP.
+Module TRE.
+  Import TupledReadExample.
+  Abbreviation facts := facts (only parsing).
+  Abbreviation tables := tables (only parsing).
+  Abbreviation unit_expr := unit_expr (only parsing).
+  Abbreviation facts1 := facts1 (only parsing).
+End TRE.
 
 (* ======================================================================== *)
 (* A parameter of tupled code read where a block holds a constant           *)

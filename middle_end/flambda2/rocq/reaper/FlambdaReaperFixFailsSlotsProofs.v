@@ -43,13 +43,47 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs FlambdaReaperTypesProofs
 From OxCamlFlambda2 Require FlambdaReaperUnboxingFuelProofs.
 Import ListNotations.
 
-Module UFP := FlambdaReaperUnboxingFuelProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module UFP.
+  Import FlambdaReaperUnboxingFuelProofs.
+  Abbreviation changed_representations_depth :=
+    changed_representations_depth (only parsing).
+End UFP.
 
-Module TP := FlambdaReaperTypesProofs.
-Module TTP := FlambdaReaperTypesTraversalProofs.
-Module FP := FlambdaReaperFlowProofs.
-Module TUP := FlambdaReaperTypesTraversalUnaliasedProofs.
-Module CTP := FlambdaReaperClosuresTablesProofs.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation least_closed_tables := least_closed_tables (only parsing).
+  Abbreviation node_eqb_decides := node_eqb_decides (only parsing).
+End TP.
+Module TTP.
+  Import FlambdaReaperTypesTraversalProofs.
+  Abbreviation function_slots_of_sets_traversal :=
+    function_slots_of_sets_traversal (only parsing).
+  Abbreviation function_slots_mutual_traversal :=
+    function_slots_mutual_traversal (only parsing).
+  Abbreviation changed_closures_one_allocation_unaliased :=
+    changed_closures_one_allocation_unaliased (only parsing).
+  Abbreviation rinv_fold := rinv_fold (only parsing).
+  Abbreviation sfs_iff := sfs_iff (only parsing).
+  Abbreviation in_new := in_new (only parsing).
+End TTP.
+Module FP.
+  Import FlambdaReaperFlowProofs.
+  Abbreviation traverse_unit_facts := traverse_unit_facts (only parsing).
+  Abbreviation named_edges := named_edges (only parsing).
+End FP.
+Module TUP.
+  Import FlambdaReaperTypesTraversalUnaliasedProofs.
+  Abbreviation closures_unaliased_traversal :=
+    closures_unaliased_traversal (only parsing).
+End TUP.
+Module CTP.
+  Import FlambdaReaperClosuresTablesProofs.
+  Abbreviation closure_let_self := closure_let_self (only parsing).
+  Abbreviation let_ok := let_ok (only parsing).
+  Abbreviation let_edges := let_edges (only parsing).
+End CTP.
 
 Lemma is_bound_lookup (g : function_slot) {A : Type}
     (l : list (function_slot * A)) :

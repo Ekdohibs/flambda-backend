@@ -126,18 +126,89 @@ From OxCamlFlambda2 Require Import FlambdaReaperLeastSpec
   FlambdaReaperUnboxingRefinesWithin10RebuiltProofs.
 Import ListNotations.
 
-Module W2P := FlambdaReaperUnboxingRefinesWithin2Proofs.
-Module W3P := FlambdaReaperUnboxingRefinesWithin3Proofs.
-Module W5P := FlambdaReaperUnboxingRefinesWithin5Proofs.
-Module W6PP := FlambdaReaperUnboxingRefinesWithin6PoisonProofs.
-Module W6P := FlambdaReaperUnboxingRefinesWithin6Proofs.
-Module W7P := FlambdaReaperUnboxingRefinesWithin7Proofs.
-Module W8P := FlambdaReaperUnboxingRefinesWithin8Proofs.
-Module W9PP := FlambdaReaperUnboxingRefinesWithin9PoisonProofs.
-Module W9P := FlambdaReaperUnboxingRefinesWithin9Proofs.
-Module W10R := FlambdaReaperUnboxingRefinesWithin10RebuiltProofs.
-Module W10Sh := FlambdaReaperUnboxingRefinesWithin10ShapeProofs.
-Module RPE := RegionParamExample.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module W2P.
+  Import FlambdaReaperUnboxingRefinesWithin2Proofs.
+  Abbreviation renamed_variable := renamed_variable (only parsing).
+End W2P.
+Module W3P.
+  Import FlambdaReaperUnboxingRefinesWithin3Proofs.
+  Abbreviation renamed_all_constants := renamed_all_constants (only parsing).
+  Abbreviation in_unused := in_unused (only parsing).
+  Abbreviation P_has_usage := P_has_usage (only parsing).
+  Abbreviation P_any_source := P_any_source (only parsing).
+  Abbreviation P_any_usage := P_any_usage (only parsing).
+  Abbreviation inb_In := inb_In (only parsing).
+  Abbreviation poison_argument_spec := poison_argument_spec (only parsing).
+  Abbreviation unused_has_usage := unused_has_usage (only parsing).
+  Abbreviation poison_constructor_spec :=
+    poison_constructor_spec (only parsing).
+End W3P.
+Module W5P.
+  Import FlambdaReaperUnboxingRefinesWithin5Proofs.
+  Abbreviation no_local_slots := no_local_slots (only parsing).
+End W5P.
+Module W6PP.
+  Import FlambdaReaperUnboxingRefinesWithin6PoisonProofs.
+  Abbreviation prepare_fold_facts := prepare_fold_facts (only parsing).
+End W6PP.
+Module W6P.
+  Import FlambdaReaperUnboxingRefinesWithin6Proofs.
+  Abbreviation aliases_of_callees := aliases_of_callees (only parsing).
+  Abbreviation facts_poison_of_within := facts_poison_of_within (only parsing).
+End W6P.
+Module W7P.
+  Import FlambdaReaperUnboxingRefinesWithin7Proofs.
+  Abbreviation plain_callees_used := plain_callees_used (only parsing).
+End W7P.
+Module W8P.
+  Import FlambdaReaperUnboxingRefinesWithin8Proofs.
+  Abbreviation in_rename_alias := in_rename_alias (only parsing).
+End W8P.
+Module W9PP.
+  Import FlambdaReaperUnboxingRefinesWithin9PoisonProofs.
+  Abbreviation in_read := in_read (only parsing).
+  Abbreviation asked_alias := asked_alias (only parsing).
+  Abbreviation of_P0 := of_P0 (only parsing).
+  Abbreviation asked_aias := asked_aias (only parsing).
+End W9PP.
+Module W9P.
+  Import FlambdaReaperUnboxingRefinesWithin9Proofs.
+  Abbreviation usages_of_read := usages_of_read (only parsing).
+  Abbreviation reads_rest := reads_rest (only parsing).
+  Abbreviation unused_argument_poison := unused_argument_poison (only parsing).
+  Abbreviation plain_unit_reads_rest := plain_unit_reads_rest (only parsing).
+  Abbreviation read_flow3_refines_cc := read_flow3_refines_cc (only parsing).
+  Abbreviation read_flow3_observably_local :=
+    read_flow3_observably_local (only parsing).
+  Abbreviation read_flow3_refines_observably :=
+    read_flow3_refines_observably (only parsing).
+  Abbreviation read_never_refines_cc := read_never_refines_cc (only parsing).
+  Abbreviation read_never_observably_local :=
+    read_never_observably_local (only parsing).
+  Abbreviation read_never_refines_observably :=
+    read_never_refines_observably (only parsing).
+End W9P.
+Module W10R.
+  Import FlambdaReaperUnboxingRefinesWithin10RebuiltProofs.
+  Abbreviation plain_unit_facts_rebuilt :=
+    plain_unit_facts_rebuilt (only parsing).
+  Abbreviation args_kept_rebuilt := args_kept_rebuilt (only parsing).
+End W10R.
+Module W10Sh.
+  Import FlambdaReaperUnboxingRefinesWithin10ShapeProofs.
+  Abbreviation good := good (only parsing).
+  Abbreviation rebuilt_good := rebuilt_good (only parsing).
+  Abbreviation args_kept_callee := args_kept_callee (only parsing).
+End W10Sh.
+Module RPE.
+  Import RegionParamExample.
+  Abbreviation unit_expr := unit_expr (only parsing).
+  Abbreviation facts1 := facts1 (only parsing).
+  Abbreviation facts := facts (only parsing).
+  Abbreviation tables := tables (only parsing).
+End RPE.
 
 (* ======================================================================== *)
 (* A parameter of kind [Region] given poison                                *)

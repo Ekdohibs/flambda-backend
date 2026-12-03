@@ -79,13 +79,103 @@ From OxCamlFlambda2 Require FlambdaReaperUnboxingFuelSpec
   FlambdaReaperUnboxingFuelProofs.
 Import ListNotations.
 
-Module UF := FlambdaReaperUnboxingFuelSpec.
-Module UFP := FlambdaReaperUnboxingFuelProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module UF.
+  Import FlambdaReaperUnboxingFuelSpec.
+  Abbreviation unboxing_depth := unboxing_depth (only parsing).
+End UF.
+Module UFP.
+  Import FlambdaReaperUnboxingFuelProofs.
+  Abbreviation changed_representations_depth :=
+    changed_representations_depth (only parsing).
+End UFP.
 
-Module U := FlambdaReaperUnboxing.
-Module US := FlambdaReaperUnboxingSpec.
-Module TP := FlambdaReaperTypesProofs.
-Module CE := FlambdaReaperClosuresExactProofs.
+Module U.
+  Import FlambdaReaperUnboxing.
+  Abbreviation rename_slots := rename_slots (only parsing).
+  Abbreviation check_dominated := check_dominated (only parsing).
+  Abbreviation set_function_slots := set_function_slots (only parsing).
+  Abbreviation closure_repr := closure_repr (only parsing).
+  Abbreviation cr_current := cr_current (only parsing).
+  Abbreviation cr_function_slots := cr_function_slots (only parsing).
+  Abbreviation Closure_repr := Closure_repr (only parsing).
+  Abbreviation cr_fields := cr_fields (only parsing).
+  Abbreviation unboxed_fields := unboxed_fields (only parsing).
+  Abbreviation changed_representations :=
+    changed_representations (only parsing).
+  Abbreviation mk_unboxed_fields := mk_unboxed_fields (only parsing).
+  Abbreviation get_fields_of_constructors :=
+    get_fields_of_constructors (only parsing).
+  Abbreviation unit_changed_representations :=
+    unit_changed_representations (only parsing).
+End U.
+Module US.
+  Import FlambdaReaperUnboxingSpec.
+  Abbreviation multiple_allocation_points_of :=
+    multiple_allocation_points_of (only parsing).
+End US.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation set_function_slots_in := set_function_slots_in (only parsing).
+  Abbreviation set_function_slots_has := set_function_slots_has (only parsing).
+  Abbreviation node_eqb_decides := node_eqb_decides (only parsing).
+  Abbreviation least_closed_tables := least_closed_tables (only parsing).
+  Abbreviation rewrite_stored_type_sound_slots :=
+    rewrite_stored_type_sound_slots (only parsing).
+  Abbreviation rewrite_stored_type_sound_slots_landed :=
+    rewrite_stored_type_sound_slots_landed (only parsing).
+  Abbreviation rewrite_static_type_sound_slots :=
+    rewrite_static_type_sound_slots (only parsing).
+  Abbreviation rewrite_static_type_sound_slots_landed :=
+    rewrite_static_type_sound_slots_landed (only parsing).
+  Abbreviation statics_changed_of_unstored :=
+    statics_changed_of_unstored (only parsing).
+  Abbreviation sets_whole_of_unstored := sets_whole_of_unstored (only parsing).
+  Abbreviation rebuilt_changed_of_runs :=
+    rebuilt_changed_of_runs (only parsing).
+End TP.
+Module CE.
+  Import FlambdaReaperClosuresExactProofs.
+  Abbreviation sym_bindings := sym_bindings (only parsing).
+  Abbreviation handler_sym_bindings := handler_sym_bindings (only parsing).
+  Abbreviation ns_ok := ns_ok (only parsing).
+  Abbreviation record_set_facts := record_set_facts (only parsing).
+  Abbreviation closures_of_set_spec := closures_of_set_spec (only parsing).
+  Abbreviation set_closures_projs := set_closures_projs (only parsing).
+  Abbreviation nodup_same := nodup_same (only parsing).
+  Abbreviation nodup_compact := nodup_compact (only parsing).
+  Abbreviation ns_traverse_named := ns_traverse_named (only parsing).
+  Abbreviation ns_code_aliases := ns_code_aliases (only parsing).
+  Abbreviation ns_traverse_static_binding :=
+    ns_traverse_static_binding (only parsing).
+  Abbreviation ns_prepare_binding := ns_prepare_binding (only parsing).
+  Abbreviation ns_exn_handler_deps := ns_exn_handler_deps (only parsing).
+  Abbreviation ns_traverse_apply := ns_traverse_apply (only parsing).
+  Abbreviation ns_apply_cont_deps := ns_apply_cont_deps (only parsing).
+  Abbreviation ns_traverse_switch := ns_traverse_switch (only parsing).
+  Abbreviation ns_resolve := ns_resolve (only parsing).
+  Abbreviation ns_add_fact := ns_add_fact (only parsing).
+  Abbreviation no_old_sets := no_old_sets (only parsing).
+  Abbreviation fragment_no_old_sets := fragment_no_old_sets (only parsing).
+  Abbreviation sym_bindings_static_names :=
+    sym_bindings_static_names (only parsing).
+  Abbreviation sgroup := sgroup (only parsing).
+  Abbreviation inv := inv (only parsing).
+  Abbreviation static_origin_in := static_origin_in (only parsing).
+  Abbreviation sg_origin := sg_origin (only parsing).
+  Abbreviation constructor_of_list := constructor_of_list (only parsing).
+  Abbreviation sg_bases := sg_bases (only parsing).
+  Abbreviation sg_fslots := sg_fslots (only parsing).
+  Abbreviation group_at := group_at (only parsing).
+  Abbreviation facts_at := facts_at (only parsing).
+  Abbreviation static_sets_whole := static_sets_whole (only parsing).
+  Abbreviation static_symbol_group := static_symbol_group (only parsing).
+  Abbreviation group_nodup := group_nodup (only parsing).
+  Abbreviation is_bound_compact := is_bound_compact (only parsing).
+  Abbreviation in_is_bound := in_is_bound (only parsing).
+  Abbreviation traverse_unit_groups := traverse_unit_groups (only parsing).
+End CE.
 
 (* ======================================================================== *)
 (* The representations of the unit                                          *)

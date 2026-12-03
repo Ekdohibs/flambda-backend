@@ -45,7 +45,14 @@ From OxCamlFlambda2 Require FlambdaClosuresSpec FlambdaClosuresProofs
   FlambdaWellFormedProofs FlambdaReaperFlowProofs FlambdaReaperTypesProofs.
 Import ListNotations.
 
-Module TP := FlambdaReaperTypesProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation sets_well_formed_let_static :=
+    sets_well_formed_let_static (only parsing).
+  Abbreviation code_disjoint_flat_map := code_disjoint_flat_map (only parsing).
+End TP.
 
 Section Rebuilt_sets_cc.
 

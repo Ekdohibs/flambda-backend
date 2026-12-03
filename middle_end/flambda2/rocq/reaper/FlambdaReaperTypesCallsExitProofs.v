@@ -81,10 +81,26 @@ Import ListNotations.
 
 Import FlambdaReaperFlowProofs.WithLocal.
 
-Module RP := FlambdaReaperRebuildProofs.
-Module URC := FlambdaReaperUnboxingRefinesCallsProofs.
-Module UCS := FlambdaReaperUnboxingRefinesCallsSimProofs.
-Module PG := FlambdaReaperPartialGroupsProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RP.
+  Import FlambdaReaperRebuildProofs.
+  Abbreviation related := related (only parsing).
+  Abbreviation rebuild_cc_with_related_checked_local :=
+    rebuild_cc_with_related_checked_local (only parsing).
+End RP.
+Module URC.
+  Import FlambdaReaperUnboxingRefinesCallsProofs.
+  Abbreviation rebuild_unbox_modes_uc_gen :=
+    rebuild_unbox_modes_uc_gen (only parsing).
+End URC.
+Module PG.
+  Import FlambdaReaperPartialGroupsProofs.
+  Abbreviation step_over_ok_total := step_over_ok_total (only parsing).
+  Abbreviation step_rem_ok_total := step_rem_ok_total (only parsing).
+  Abbreviation pa_inv := pa_inv (only parsing).
+  Abbreviation pa_inv_initial := pa_inv_initial (only parsing).
+End PG.
 
 (* ======================================================================== *)
 (* The states that a simulation reaches                                     *)

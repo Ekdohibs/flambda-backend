@@ -54,9 +54,24 @@ From OxCamlFlambda2 Require FlambdaReaperSolutionProofs
   FlambdaReaperUnboxingRefinesCallsProofs.
 Import ListNotations.
 
-Module RUP := FlambdaReaperRegionsUnboxProofs.
-Module RCP := FlambdaReaperUnboxingRefinesCallsProofs.
-Module URP := FlambdaReaperUnboxingRefinesProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RUP.
+  Import FlambdaReaperRegionsUnboxProofs.
+  Abbreviation begins_kept_of := begins_kept_of (only parsing).
+  Abbreviation unboxed_fields_erase := unboxed_fields_erase (only parsing).
+End RUP.
+Module RCP.
+  Import FlambdaReaperUnboxingRefinesCallsProofs.
+  Abbreviation rebuild_unbox_fixed_refines_observably_local :=
+    rebuild_unbox_fixed_refines_observably_local (only parsing).
+End RCP.
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation node_eqb_decides := node_eqb_decides (only parsing).
+  Abbreviation unboxed_fields_of_names_dom :=
+    unboxed_fields_of_names_dom (only parsing).
+End URP.
 
 (* ======================================================================== *)
 (* The fragment read off the unboxed fields                                 *)

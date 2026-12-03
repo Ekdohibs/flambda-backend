@@ -57,7 +57,22 @@ Import ListNotations.
 
 Module Chains.
 
-Module AW := FlambdaReaperLeastProofs.AutoWidgets.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module AW.
+  Import FlambdaReaperLeastProofs.AutoWidgets.
+  Abbreviation into_nodes := into_nodes (only parsing).
+  Abbreviation made_lt := made_lt (only parsing).
+  Abbreviation not_made := not_made (only parsing).
+  Abbreviation not_made_simple := not_made_simple (only parsing).
+  Abbreviation note_simples_fields := note_simples_fields (only parsing).
+  Abbreviation fresh_list_spec := fresh_list_spec (only parsing).
+  Abbreviation lookup_in_conts := lookup_in_conts (only parsing).
+  Abbreviation indexed_in := indexed_in (only parsing).
+  Abbreviation group_in := group_in (only parsing).
+  Abbreviation note_simple_fields := note_simple_fields (only parsing).
+  Abbreviation made_lt_mono := made_lt_mono (only parsing).
+End AW.
 
 Abbreviation unknown := (Field_call_witness Unknown_arity_code_pointer).
 Abbreviation first_result := (Field_return_of_call (Normal 0)).

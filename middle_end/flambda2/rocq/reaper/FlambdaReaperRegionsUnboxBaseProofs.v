@@ -53,9 +53,24 @@ From OxCamlFlambda2 Require FlambdaReaperFlowProofs
   FlambdaReaperUnboxingRefinesProofs.
 Import ListNotations.
 
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module UF := FlambdaReaperUnboxingFuelSpec.
-Module UFP := FlambdaReaperUnboxingFuelProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation unboxed_field_rec := unboxed_field_rec (only parsing).
+  Abbreviation field_step := field_step (only parsing).
+  Abbreviation mk_unboxed_fields_nil := mk_unboxed_fields_nil (only parsing).
+  Abbreviation mk_unboxed_fields_cons := mk_unboxed_fields_cons (only parsing).
+End URP.
+Module UF.
+  Import FlambdaReaperUnboxingFuelSpec.
+  Abbreviation unboxing_depth := unboxing_depth (only parsing).
+End UF.
+Module UFP.
+  Import FlambdaReaperUnboxingFuelProofs.
+  Abbreviation name_unboxed_fields_depth :=
+    name_unboxed_fields_depth (only parsing).
+End UFP.
 
 (* ======================================================================== *)
 (* The fragment reads the solution of the variables only                    *)

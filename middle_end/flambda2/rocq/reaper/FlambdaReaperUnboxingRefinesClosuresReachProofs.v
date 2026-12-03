@@ -72,12 +72,36 @@ From OxCamlFlambda2 Require FlambdaReaperUnboxingRefinesClosuresProofs
   FlambdaReaperTypesSpec FlambdaReaperTypesProofs.
 Import ListNotations.
 
-Module RCP := FlambdaReaperUnboxingRefinesClosuresProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RCP.
+  Import FlambdaReaperUnboxingRefinesClosuresProofs.
+  Abbreviation repr_calls_within_reach_unit :=
+    repr_calls_within_reach_unit (only parsing).
+  Abbreviation rebuild_repr_reach_modes_with_refines_cc :=
+    rebuild_repr_reach_modes_with_refines_cc (only parsing).
+  Abbreviation no_local_slots := no_local_slots (only parsing).
+End RCP.
 Module RSP := FlambdaReaperUnboxingRefinesClosuresSimProofs.
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module TP := FlambdaReaperTypesProofs.
-Module R1P := FlambdaReaperUnboxingRefinesReachProofs.
-Module R2P := FlambdaReaperUnboxingRefinesReach2Proofs.
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation refines_observably_refines :=
+    refines_observably_refines (only parsing).
+End URP.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation rebuild_cc_with_types_refines_observably_local :=
+    rebuild_cc_with_types_refines_observably_local (only parsing).
+End TP.
+Module R1P.
+  Import FlambdaReaperUnboxingRefinesReachProofs.
+  Abbreviation closure_reach := closure_reach (only parsing).
+End R1P.
+Module R2P.
+  Import FlambdaReaperUnboxingRefinesReach2Proofs.
+  Abbreviation run_flows_called2 := run_flows_called2 (only parsing).
+  Abbreviation partial_reach := partial_reach (only parsing).
+End R2P.
 
 Theorem repr_reach_holds_calls : repr_reach_holds_calls_statement.
 Proof.

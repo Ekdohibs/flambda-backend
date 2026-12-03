@@ -1243,7 +1243,31 @@ End Vars.
 (* The invariant on the made nodes                                          *)
 (* ======================================================================== *)
 
-Module KW := FlambdaReaperWrapperAutoProofs.KnownWitnesses.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module KW.
+  Import FlambdaReaperWrapperAutoProofs.KnownWitnesses.
+  Abbreviation kwit := kwit (only parsing).
+  Abbreviation ok_node := ok_node (only parsing).
+  Abbreviation env_good := env_good (only parsing).
+  Abbreviation ext := ext (only parsing).
+  Abbreviation ext_traverse_named := ext_traverse_named (only parsing).
+  Abbreviation ext_traverse_static_binding :=
+    ext_traverse_static_binding (only parsing).
+  Abbreviation ext_exn_handler_deps := ext_exn_handler_deps (only parsing).
+  Abbreviation ext_apply_cont_deps := ext_apply_cont_deps (only parsing).
+  Abbreviation ext_traverse_switch := ext_traverse_switch (only parsing).
+  Abbreviation ext_add_facts := ext_add_facts (only parsing).
+  Abbreviation ok_not_made := ok_not_made (only parsing).
+  Abbreviation ext_make_known := ext_make_known (only parsing).
+  Abbreviation ext_traverse_apply := ext_traverse_apply (only parsing).
+  Abbreviation ext_create_known := ext_create_known (only parsing).
+  Abbreviation ext_next := ext_next (only parsing).
+  Abbreviation ext_create_unknown := ext_create_unknown (only parsing).
+  Abbreviation ok_node_mono := ok_node_mono (only parsing).
+  Abbreviation ext_add_fact := ext_add_fact (only parsing).
+  Abbreviation ext_trans := ext_trans (only parsing).
+End KW.
 
 (* The nodes [cd_my_closure] of the code deps and [ad_apply_closure] of the
    apply deps. *)

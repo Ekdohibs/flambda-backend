@@ -67,9 +67,43 @@ From OxCamlFlambda2Types Require FlambdaTypingEnvProofs
   FlambdaEnvAliasesProofs FlambdaBindingTime.
 Import ListNotations.
 
-Module RP := FlambdaReaperRebuildProofs.
-Module TP := FlambdaReaperTypesProofs.
-Module TermP := FlambdaReaperTypesTermProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RP.
+  Import FlambdaReaperRebuildProofs.
+  Abbreviation exit_statics_rel := exit_statics_rel (only parsing).
+  Abbreviation statics_no_location := statics_no_location (only parsing).
+  Abbreviation no_location_iff := no_location_iff (only parsing).
+  Abbreviation fields_related := fields_related (only parsing).
+  Abbreviation rel := rel (only parsing).
+  Abbreviation static_other_rel := static_other_rel (only parsing).
+  Abbreviation rebuild_exit_statics_local :=
+    rebuild_exit_statics_local (only parsing).
+End RP.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation used_field_hu := used_field_hu (only parsing).
+  Abbreviation rel_rebuilt_value := rel_rebuilt_value (only parsing).
+  Abbreviation closure_rebuilt := closure_rebuilt (only parsing).
+  Abbreviation rebuild_exits_local := rebuild_exits_local (only parsing).
+  Abbreviation statics_rel_whole := statics_rel_whole (only parsing).
+  Abbreviation rebuilt_sets_bound := rebuilt_sets_bound (only parsing).
+  Abbreviation exported_types_sound_local :=
+    exported_types_sound_local (only parsing).
+  Abbreviation exported_types_sound_local_landed :=
+    exported_types_sound_local_landed (only parsing).
+  Abbreviation exported_unaliased_types_sound_local :=
+    exported_unaliased_types_sound_local (only parsing).
+  Abbreviation exported_unaliased_types_sound_local_landed :=
+    exported_unaliased_types_sound_local_landed (only parsing).
+  Abbreviation unknown_fragment := unknown_fragment (only parsing).
+End TP.
+Module TermP.
+  Import FlambdaReaperTypesTermProofs.
+  Abbreviation statics_of_values_bind := statics_of_values_bind (only parsing).
+  Abbreviation statics_of_values_empty :=
+    statics_of_values_empty (only parsing).
+End TermP.
 
 (* ======================================================================== *)
 (* The invariant of the run                                                 *)

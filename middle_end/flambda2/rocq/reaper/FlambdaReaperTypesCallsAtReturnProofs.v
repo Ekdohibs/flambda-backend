@@ -88,20 +88,103 @@ From OxCamlFlambda2Types Require FlambdaTypeMeaningProofs
   FlambdaTypeMeaningBoolProofs.
 Import ListNotations.
 
-Module RP := FlambdaReaperRebuildProofs.
-Module TP := FlambdaReaperTypesProofs.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module RP.
+  Import FlambdaReaperRebuildProofs.
+  Abbreviation any_kind_arguments_checked :=
+    any_kind_arguments_checked (only parsing).
+  Abbreviation calls_kinded := calls_kinded (only parsing).
+  Abbreviation calls_kinded_of_results :=
+    calls_kinded_of_results (only parsing).
+  Abbreviation no_types_deps := no_types_deps (only parsing).
+  Abbreviation no_types_conts := no_types_conts (only parsing).
+  Abbreviation flow_fragment_free := flow_fragment_free (only parsing).
+  Abbreviation in_fragment_parts := in_fragment_parts (only parsing).
+End RP.
+Module TP.
+  Import FlambdaReaperTypesProofs.
+  Abbreviation statics_rel_whole := statics_rel_whole (only parsing).
+  Abbreviation fixes_sound := fixes_sound (only parsing).
+  Abbreviation all_fixes_sound := all_fixes_sound (only parsing).
+  Abbreviation landed_fixes_sound := landed_fixes_sound (only parsing).
+  Abbreviation rewrite_unboxed_result_type_sound_at :=
+    rewrite_unboxed_result_type_sound_at (only parsing).
+End TP.
 Module CP := FlambdaReaperTypesCallsProofs.
-Module CX := FlambdaReaperTypesCallsExitProofs.
-Module RT := FlambdaReaperTypesReturnsProofs.
-Module CR := FlambdaReaperTypesCallsReturnsProofs.
-Module SH := FlambdaReaperTypesCallsShapesProofs.
-Module CSP := FlambdaReaperTypesCallsCodeShapeProofs.
-Module U := FlambdaReaperUnboxing.
-Module URP := FlambdaReaperUnboxingRefinesProofs.
-Module URS := FlambdaReaperUnboxingRefinesSpec.
-Module UCS := FlambdaReaperUnboxingRefinesCallsSimProofs.
-Module UCC := FlambdaReaperUnboxingRefinesCallsSpec.
-Module UVP := FlambdaReaperTypesUsedValuesProofs.
+Module CX.
+  Import FlambdaReaperTypesCallsExitProofs.
+  Abbreviation cc_reach := cc_reach (only parsing).
+  Abbreviation uc_of_calls := uc_of_calls (only parsing).
+End CX.
+Module RT.
+  Import FlambdaReaperTypesReturnsProofs.
+  Abbreviation rewrite_result_type_at_sound_in :=
+    rewrite_result_type_at_sound_in (only parsing).
+  Abbreviation rebuilt_value_alias := rebuilt_value_alias (only parsing).
+  Abbreviation code_result_example := code_result_example (only parsing).
+End RT.
+Module CR.
+  Import FlambdaReaperTypesCallsReturnsProofs.
+  Abbreviation calls_return_alias := calls_return_alias (only parsing).
+  Abbreviation calls_return_rebuilt := calls_return_rebuilt (only parsing).
+  Abbreviation pairs_values := pairs_values (only parsing).
+  Abbreviation calls_unboxed_code_result_gen :=
+    calls_unboxed_code_result_gen (only parsing).
+End CR.
+Module SH.
+  Import FlambdaReaperTypesCallsShapesProofs.
+  Abbreviation IE := IE (only parsing).
+  Abbreviation FV := FV (only parsing).
+  Abbreviation uc_reach := uc_reach (only parsing).
+  Abbreviation return_main := return_main (only parsing).
+End SH.
+Module CSP.
+  Import FlambdaReaperTypesCallsCodeShapeProofs.
+  Abbreviation calls_expr_codes := calls_expr_codes (only parsing).
+  Abbreviation calls_expr_returns := calls_expr_returns (only parsing).
+  Abbreviation args_ok2_unboxed := args_ok2_unboxed (only parsing).
+  Abbreviation code_pdescs_results := code_pdescs_results (only parsing).
+End CSP.
+Module U.
+  Import FlambdaReaperUnboxing.
+  Abbreviation unit_unboxed_fields := unit_unboxed_fields (only parsing).
+  Abbreviation unboxed_fields := unboxed_fields (only parsing).
+  Abbreviation bound_code_my_closures := bound_code_my_closures (only parsing).
+  Abbreviation unboxed_field_pairs := unboxed_field_pairs (only parsing).
+  Abbreviation Unboxed := Unboxed (only parsing).
+End U.
+Module URP.
+  Import FlambdaReaperUnboxingRefinesProofs.
+  Abbreviation fields_hold := fields_hold (only parsing).
+  Abbreviation plain_variable := plain_variable (only parsing).
+  Abbreviation unit_unboxed_fields_fresh :=
+    unit_unboxed_fields_fresh (only parsing).
+End URP.
+Module URS.
+  Import FlambdaReaperUnboxingRefinesSpec.
+  Abbreviation unboxed_arg_ok := unboxed_arg_ok (only parsing).
+  Abbreviation fields_of := fields_of (only parsing).
+  Abbreviation fields_alike := fields_alike (only parsing).
+End URS.
+Module UCS.
+  Import FlambdaReaperUnboxingRefinesCallsSimProofs.
+  Abbreviation ac_rel2 := ac_rel2 (only parsing).
+  Abbreviation plain2 := plain2 (only parsing).
+End UCS.
+Module UCC.
+  Import FlambdaReaperUnboxingRefinesCallsSpec.
+  Abbreviation calls_unboxing_nr := calls_unboxing_nr (only parsing).
+  Abbreviation calls_code := calls_code (only parsing).
+  Abbreviation code_pdescs := code_pdescs (only parsing).
+  Abbreviation code_exn_decision := code_exn_decision (only parsing).
+  Abbreviation arg_ok := arg_ok (only parsing).
+End UCC.
+Module UVP.
+  Import FlambdaReaperTypesUsedValuesProofs.
+  Abbreviation unit_of_values_with_runs :=
+    unit_of_values_with_runs (only parsing).
+End UVP.
 
 (* ======================================================================== *)
 (* The first rebuild at a return                                            *)

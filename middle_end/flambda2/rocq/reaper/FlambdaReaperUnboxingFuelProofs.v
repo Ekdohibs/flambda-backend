@@ -1027,7 +1027,17 @@ Qed.
 (* A recursion that does not end                                            *)
 (* ======================================================================== *)
 
-Module LF := LoopField.
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module LF.
+  Import LoopField.
+  Abbreviation fields_10 := fields_10 (only parsing).
+  Abbreviation facts := facts (only parsing).
+  Abbreviation tables := tables (only parsing).
+  Abbreviation my_closures := my_closures (only parsing).
+  Abbreviation dominated := dominated (only parsing).
+  Abbreviation to_unbox := to_unbox (only parsing).
+End LF.
 
 Lemma loop_fields :
   LF.fields_10
