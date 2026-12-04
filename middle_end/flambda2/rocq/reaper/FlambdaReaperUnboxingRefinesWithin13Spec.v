@@ -130,7 +130,8 @@
    witnesses of those calls are put into by their widgets alone and
    called ([witness_only_from], [witness_called]), which the traversal
    makes so (the witness is a node that the call makes) but which is
-   checked here, not derived. *)
+   checked here, not derived. FlambdaReaperUnboxingRefinesWithin14SitesSpec.v
+   derives them for the facts of the traversal with [Auto]. *)
 
 From Stdlib Require Import ZArith List Bool.
 From OxCamlStdlib Require Import OxCamlLogic.

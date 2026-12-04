@@ -73,7 +73,9 @@
      compares the analysis of the first rebuilt unit with that of the
      unit node by node and position by position, and a deletion before a
      kept parameter moves positions, which a renaming of nodes does not
-     follow. *)
+     follow. FlambdaReaperUnboxingRefinesWithin14Spec.v has the check with
+     the positions renamed as well, which this unit passes
+     ([cc_leading_positions_example_statement]). *)
 
 From Stdlib Require Import ZArith List Bool.
 From OxCamlStdlib Require Import OxCamlLogic.
