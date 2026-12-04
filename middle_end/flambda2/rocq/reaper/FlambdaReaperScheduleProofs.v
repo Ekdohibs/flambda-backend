@@ -127,12 +127,190 @@ Lemma holds_empty (a : atom) :
   holds (solution_of_tables empty_tables) a = false.
 Proof. destruct a; reflexivity. Qed.
 
+(* ======================================================================== *)
+(* The stages of a relation of rules                                        *)
+(* ======================================================================== *)
+
+(* A relation of rules: what the rules conclude from the tuples of a
+   solution, with the priorities selected, the guards read off it. *)
+Definition rules : Type :=
+  (field -> bool) -> graph -> bool -> bool -> solution -> atom -> Prop.
+
+(* What the rule of the fix of local fields concludes: [has_usage] of a
+   node with any source off which a local field is read, a rule [let$]
+   with no guard. *)
+Definition fix_conclusion (is_local : field -> bool) (G : graph)
+    (first : bool) (S : solution) (a : atom) : Prop :=
+  ∃ (base : node) (relation : field) (to_ : node),
+    a = Atom_has_usage base ∧ first = true
+    ∧ s_any_source S base = true ∧ g_accessor G to_ relation base
+    ∧ is_local relation = true.
+
+(* The relations of rules that the lemmas below are stated of: those with
+   every rule of [concludes] and no other rule than the rule of the fix.
+   [concludes] is one ([concludes_ok]), and so is the relation of the
+   rules with the fix (FlambdaReaperScheduleLocalSpec.concludes_local). *)
+Record rules_ok (C : rules) : Prop := {
+  rules_of : ∀ is_local G first second S a,
+    concludes is_local G first second S a -> C is_local G first second S a;
+  rules_cases : ∀ is_local G first second S a,
+    C is_local G first second S a ->
+    concludes is_local G first second S a
+    ∨ fix_conclusion is_local G first S a
+}.
+
+(* [next_stage] and [reached] for the rules of [C]. *)
+Definition next_stage_with (C : rules) (is_local : field -> bool)
+    (F : facts) (first second : bool) (U U' : tables) : Prop :=
+  ∀ a : atom,
+    holds (solution_of_tables U') a = true
+    <-> holds (solution_of_tables U) a = true
+        ∨ C is_local (graph_of_facts F) first second
+            (solution_of_tables U) a.
+
+Inductive reached_with (C : rules) (is_local : field -> bool) (F : facts)
+    : tables -> Prop :=
+  | reached_with_empty : reached_with C is_local F empty_tables
+  | reached_with_next : ∀ (first second : bool) (U U' : tables),
+      reached_with C is_local F U ->
+      next_stage_with C is_local F first second U U' ->
+      reached_with C is_local F U'.
+
+(* The rule of [C] that concluded [Hc], a tuple other than a [has_usage]:
+   one of [concludes], whose cases [inversion] gives. *)
+Ltac invert_rule HC Hc :=
+  let H := fresh "Hcn" in
+  destruct (rules_cases _ HC _ _ _ _ _ _ Hc) as [H | (? & ? & ? & ? & _)];
+  [ inversion H | discriminate ].
+
+(* The rule of [C] that concluded [Hc]: one of [concludes], by cases, or
+   the rule of the fix, of a [has_usage], the last goal. *)
+Ltac destruct_rule HC Hc :=
+  let H := fresh "Hcn" in
+  destruct (rules_cases _ HC _ _ _ _ _ _ Hc) as [H | (? & ? & ? & -> & _)];
+  [ clear Hc; destruct H | ].
+
+Lemma next_stage_with_incl (C : rules) (is_local : field -> bool)
+    (F : facts) (first second : bool) (U U' : tables) (a : atom) :
+  next_stage_with C is_local F first second U U' ->
+  holds (solution_of_tables U) a = true ->
+  holds (solution_of_tables U') a = true.
+Proof. intros Hn Ha. apply (proj2 (Hn a)). left. exact Ha. Qed.
+
+Lemma next_stage_with_concludes (C : rules) (is_local : field -> bool)
+    (F : facts) (first second : bool) (U U' : tables) (a : atom) :
+  next_stage_with C is_local F first second U U' ->
+  C is_local (graph_of_facts F) first second (solution_of_tables U) a ->
+  holds (solution_of_tables U') a = true.
+Proof. intros Hn Ha. apply (proj2 (Hn a)). right. exact Ha. Qed.
+
+(* Each tuple of a stage is concluded at a stage before, within it. *)
+Lemma reached_with_support (C : rules) (is_local : field -> bool)
+    (F : facts) (U : tables) :
+  reached_with C is_local F U ->
+  ∀ a : atom,
+    holds (solution_of_tables U) a = true ->
+    ∃ (first second : bool) (V : tables),
+      reached_with C is_local F V
+      ∧ (∀ b : atom,
+           holds (solution_of_tables V) b = true ->
+           holds (solution_of_tables U) b = true)
+      ∧ C is_local (graph_of_facts F) first second
+          (solution_of_tables V) a.
+Proof.
+  induction 1 as [ | first second U U' HU IH Hn]; intros a Ha.
+  - rewrite holds_empty in Ha. discriminate.
+  - apply (proj1 (Hn a)) in Ha as [Ha | Ha].
+    + destruct (IH a Ha) as (f & s & V & HV & Hincl & Hc).
+      exists f, s, V. split; [ exact HV | split; [ | exact Hc ] ].
+      intros b Hb.
+      exact (next_stage_with_incl _ _ _ _ _ _ _ _ Hn (Hincl b Hb)).
+    + exists first, second, U. split; [ exact HU | split; [ | exact Ha ] ].
+      intros b Hb. exact (next_stage_with_incl _ _ _ _ _ _ _ _ Hn Hb).
+Qed.
+
+(* A local field is read only off a node with any source, by a read of
+   a local field. *)
+Lemma reached_with_reading_field (C : rules) (HC : rules_ok C)
+    (is_local : field -> bool) (F : facts) (U : tables) (relation : field)
+    (x : node) :
+  reached_with C is_local F U ->
+  mem_field_node relation x (t_reading_field U) = true ->
+  ∃ base : node, (x, relation, base) ∈ f_accessor F
+                 ∧ is_local relation = true.
+Proof.
+  intros HU Hin.
+  destruct (reached_with_support C is_local F U HU
+              (Atom_reading_field relation x) Hin) as (f & s & V & _ & _ & Hc).
+  invert_rule HC Hc; subst; unfold_rels. eauto.
+Qed.
+
+(* An induction on the stages that end within [T]. *)
+Lemma stage_with_ind (C : rules) (is_local : field -> bool) (F : facts)
+    (T : tables) (Pr : atom -> Prop) :
+  (∀ (first second : bool) (U : tables) (a : atom),
+     reached_with C is_local F U ->
+     (∀ b : atom,
+        holds (solution_of_tables U) b = true ->
+        holds (solution_of_tables T) b = true) ->
+     (∀ b : atom, holds (solution_of_tables U) b = true -> Pr b) ->
+     C is_local (graph_of_facts F) first second (solution_of_tables U) a ->
+     Pr a) ->
+  reached_with C is_local F T ->
+  ∀ a : atom, holds (solution_of_tables T) a = true -> Pr a.
+Proof.
+  intros Hstep HT.
+  assert (H : ∀ U : tables,
+             reached_with C is_local F U ->
+             (∀ b : atom,
+                holds (solution_of_tables U) b = true ->
+                holds (solution_of_tables T) b = true) ->
+             ∀ a : atom, holds (solution_of_tables U) a = true -> Pr a).
+  { induction 1 as [ | first second U U' HU IH Hn]; intros Hincl a Ha.
+    - rewrite holds_empty in Ha. discriminate.
+    - assert (HincU : ∀ b : atom,
+                 holds (solution_of_tables U) b = true ->
+                 holds (solution_of_tables T) b = true).
+      { intros b Hb. apply Hincl.
+        exact (next_stage_with_incl _ _ _ _ _ _ _ _ Hn Hb). }
+      apply (proj1 (Hn a)) in Ha as [Ha | Ha].
+      + exact (IH HincU a Ha).
+      + exact (Hstep first second U a HU HincU (IH HincU) Ha). }
+  intros a Ha. exact (H T HT (fun b Hb => Hb) a Ha).
+Qed.
+
+(* ======================================================================== *)
+(* The stages of the schedule                                               *)
+(* ======================================================================== *)
+
+Lemma concludes_ok : rules_ok concludes.
+Proof.
+  split; [ exact (fun _ _ _ _ _ _ H => H) | ].
+  intros is_local G first second S a H. left. exact H.
+Qed.
+
+Lemma reached_with_of (is_local : field -> bool) (F : facts) (U : tables) :
+  reached is_local F U -> reached_with concludes is_local F U.
+Proof.
+  induction 1 as [ | first second U U' _ IH Hn ]; [ constructor | ].
+  exact (reached_with_next _ _ _ first second U U' IH Hn).
+Qed.
+
+Lemma reached_of_with (is_local : field -> bool) (F : facts) (U : tables) :
+  reached_with concludes is_local F U -> reached is_local F U.
+Proof.
+  induction 1 as [ | first second U U' _ IH Hn ]; [ constructor | ].
+  exact (reached_next _ _ first second U U' IH Hn).
+Qed.
+
 Lemma next_stage_incl (is_local : field -> bool) (F : facts)
     (first second : bool) (U U' : tables) (a : atom) :
   next_stage is_local F first second U U' ->
   holds (solution_of_tables U) a = true ->
   holds (solution_of_tables U') a = true.
-Proof. intros Hn Ha. apply (proj2 (Hn a)). left. exact Ha. Qed.
+Proof.
+  exact (next_stage_with_incl concludes is_local F first second U U' a).
+Qed.
 
 Lemma next_stage_concludes (is_local : field -> bool) (F : facts)
     (first second : bool) (U U' : tables) (a : atom) :
@@ -140,7 +318,9 @@ Lemma next_stage_concludes (is_local : field -> bool) (F : facts)
   concludes is_local (graph_of_facts F) first second
     (solution_of_tables U) a ->
   holds (solution_of_tables U') a = true.
-Proof. intros Hn Ha. apply (proj2 (Hn a)). right. exact Ha. Qed.
+Proof.
+  exact (next_stage_with_concludes concludes is_local F first second U U' a).
+Qed.
 
 (* Each tuple of a stage is concluded at a stage before, within it. *)
 Lemma reached_support (is_local : field -> bool) (F : facts) (U : tables) :
@@ -155,14 +335,11 @@ Lemma reached_support (is_local : field -> bool) (F : facts) (U : tables) :
       ∧ concludes is_local (graph_of_facts F) first second
           (solution_of_tables V) a.
 Proof.
-  induction 1 as [ | first second U U' HU IH Hn]; intros a Ha.
-  - rewrite holds_empty in Ha. discriminate.
-  - apply (proj1 (Hn a)) in Ha as [Ha | Ha].
-    + destruct (IH a Ha) as (f & s & V & HV & Hincl & Hc).
-      exists f, s, V. split; [ exact HV | split; [ | exact Hc ] ].
-      intros b Hb. exact (next_stage_incl _ _ _ _ _ _ _ Hn (Hincl b Hb)).
-    + exists first, second, U. split; [ exact HU | split; [ | exact Ha ] ].
-      intros b Hb. exact (next_stage_incl _ _ _ _ _ _ _ Hn Hb).
+  intros HU a Ha.
+  destruct (reached_with_support concludes is_local F U
+              (reached_with_of _ _ _ HU) a Ha)
+    as (f & s & V & HV & Hincl & Hc).
+  exists f, s, V. exact (conj (reached_of_with _ _ _ HV) (conj Hincl Hc)).
 Qed.
 
 (* A local field is read only off a node with any source, by a read of
@@ -174,10 +351,9 @@ Lemma reached_reading_field (is_local : field -> bool) (F : facts)
   ∃ base : node, (x, relation, base) ∈ f_accessor F
                  ∧ is_local relation = true.
 Proof.
-  intros HU Hin.
-  destruct (reached_support is_local F U HU (Atom_reading_field relation x)
-              Hin) as (f & s & V & _ & _ & Hc).
-  inversion Hc; subst; unfold_rels. eauto.
+  intros HU.
+  exact (reached_with_reading_field concludes concludes_ok is_local F U
+           relation x (reached_with_of _ _ _ HU)).
 Qed.
 
 (* An induction on the stages that end within [T]. *)
@@ -196,23 +372,10 @@ Lemma stage_ind (is_local : field -> bool) (F : facts) (T : tables)
   ∀ a : atom, holds (solution_of_tables T) a = true -> Pr a.
 Proof.
   intros Hstep HT.
-  assert (H : ∀ U : tables,
-             reached is_local F U ->
-             (∀ b : atom,
-                holds (solution_of_tables U) b = true ->
-                holds (solution_of_tables T) b = true) ->
-             ∀ a : atom, holds (solution_of_tables U) a = true -> Pr a).
-  { induction 1 as [ | first second U U' HU IH Hn]; intros Hincl a Ha.
-    - rewrite holds_empty in Ha. discriminate.
-    - assert (HincU : ∀ b : atom,
-                 holds (solution_of_tables U) b = true ->
-                 holds (solution_of_tables T) b = true).
-      { intros b Hb. apply Hincl.
-        exact (next_stage_incl _ _ _ _ _ _ _ Hn Hb). }
-      apply (proj1 (Hn a)) in Ha as [Ha | Ha].
-      + exact (IH HincU a Ha).
-      + exact (Hstep first second U a HU HincU (IH HincU) Ha). }
-  intros a Ha. exact (H T HT (fun b Hb => Hb) a Ha).
+  apply (stage_with_ind concludes is_local F T Pr);
+    [ | exact (reached_with_of _ _ _ HT) ].
+  intros first second U a HU.
+  exact (Hstep first second U a (reached_of_with _ _ _ HU)).
 Qed.
 
 (* ======================================================================== *)
@@ -729,16 +892,18 @@ Ltac lift V Hincl :=
 (* Each tuple of [field_of_constructor_is_used] is concluded at a stage
    by one of the four rules of the post-processing, from tuples that the
    tables keep: the test of that rule finds them. *)
-Theorem schedule_field_used_exact : schedule_field_used_exact_statement.
+Lemma field_used_exact_with (C : rules) (HC : rules_ok C)
+    (is_local : field -> bool) (F : facts) (T : tables) :
+  reached_with C is_local F T -> check_field_used_exact is_local F T = true.
 Proof.
-  intros is_local F T [Hreach _].
+  intros Hreach.
   unfold check_field_used_exact. apply forallb_forall.
   intros [base relation] Hin.
-  destruct (reached_support is_local F T Hreach
+  destruct (reached_with_support C is_local F T Hreach
               (Atom_field_used base relation)
               (proj2 (P.mem_node_field_In _ _ _) Hin))
     as (f & s & V & _ & Hincl & Hc).
-  inversion Hc; subst; unfold_rels; lift V Hincl; add_mems;
+  invert_rule HC Hc; subst; unfold_rels; lift V Hincl; add_mems;
     rewrite !orb_true_iff.
   - left; left; left. unfold derived_by_field_used_any_usage.
     solve_existsb.
@@ -746,6 +911,13 @@ Proof.
     solve_existsb.
   - left; right. unfold derived_by_field_used_reading. solve_existsb.
   - right. unfold derived_by_field_used_local_source. solve_existsb.
+Qed.
+
+Theorem schedule_field_used_exact : schedule_field_used_exact_statement.
+Proof.
+  intros is_local F T [Hreach _].
+  exact (field_used_exact_with concludes concludes_ok is_local F T
+           (reached_with_of _ _ _ Hreach)).
 Qed.
 
 (* ======================================================================== *)
@@ -759,6 +931,8 @@ Ltac prem := unfold_rels; first [ reflexivity | eassumption ].
 
 Section Widgets.
 
+Variable C : rules.
+Hypothesis HC : rules_ok C.
 Variable is_local : field -> bool.
 Variable F : facts.
 (* The node that the widgets are read off. *)
@@ -787,7 +961,8 @@ Definition winv (U : tables) : Prop :=
 
 (* A step concludes of a widget what it concludes of the other: the
    rules read the same tuples and the same guards. *)
-Lemma winv_reached (U : tables) : reached is_local F U -> winv U.
+Lemma winv_reached_with (U : tables) :
+  reached_with C is_local F U -> winv U.
 Proof.
   induction 1 as [ | first second U U' HU IH Hn].
   - intros a a' _ _. cbn.
@@ -795,8 +970,8 @@ Proof.
   - intros a a' [Ra Aa] [Ra' Aa'].
     destruct (IH a a' (conj Ra Aa) (conj Ra' Aa')) as (IA & IB & ID).
     destruct (IH a' a (conj Ra' Aa') (conj Ra Aa)) as (_ & IB' & _).
-    pose proof (fun b => next_stage_incl _ _ _ _ _ _ b Hn) as Hup.
-    pose proof (fun b => next_stage_concludes _ _ _ _ _ _ b Hn) as Hcn.
+    pose proof (fun b => next_stage_with_incl _ _ _ _ _ _ _ b Hn) as Hup.
+    pose proof (fun b => next_stage_with_concludes _ _ _ _ _ _ _ b Hn) as Hcn.
     cbv beta in Hup, Hcn.
     (* an alias of [a] is one of [a'], or [a'] has any source *)
     assert (HA : ∀ from : node,
@@ -808,7 +983,7 @@ Proof.
       - destruct (IA from Hal) as [H | H];
           [ left; exact (Hup (Atom_alias a' from) H)
           | right; exact (Hup (Atom_any_source a') H) ].
-      - inversion Hc; subst; unfold_rels.
+      - invert_rule HC Hc; subst; unfold_rels.
         + exfalso. eapply (L.ro_alias _ _ _ _ _ Ra). eassumption.
         + exfalso. eapply (L.ro_propagate _ _ _ _ _ Ra). eassumption.
         + match goal with
@@ -816,13 +991,13 @@ Proof.
               destruct (L.ro_if_any_source _ _ _ _ _ Ra _ _ H) as [_ ->]
           end.
           right. apply (Hcn (Atom_any_source a')).
-          eapply cn_any_source_accessor; prem.
+          apply (rules_of _ HC); eapply cn_any_source_accessor; prem.
         + match goal with
           | H : (a, _, _) ∈ f_accessor F |- _ =>
               destruct (L.ro_accessor _ _ _ _ _ Ra _ _ H) as [-> ->]
           end.
           left. apply (Hcn (Atom_alias a' from)).
-          eapply cn_alias_constructor_usage; prem.
+          apply (rules_of _ HC); eapply cn_alias_constructor_usage; prem.
         + match goal with
           | H : (a, _, _) ∈ f_accessor F |- _ =>
               destruct (L.ro_accessor _ _ _ _ _ Ra _ _ H) as [-> ->]
@@ -834,7 +1009,7 @@ Proof.
               destruct (L.ro_accessor _ _ _ _ _ Ra _ _ H) as [-> ->]
           end.
           left. apply (Hcn (Atom_alias a' from)).
-          eapply cn_alias_accessor_source; prem.
+          apply (rules_of _ HC); eapply cn_alias_accessor_source; prem.
         + match goal with
           | H : (a, _, _) ∈ f_accessor F |- _ =>
               destruct (L.ro_accessor _ _ _ _ _ Ra _ _ H) as [-> ->]
@@ -842,7 +1017,7 @@ Proof.
           congruence.
         + match goal with
           | H : mem_field_node ?r a (t_reading_field U) = true |- _ =>
-              destruct (reached_reading_field _ _ _ _ _ HU H)
+              destruct (reached_with_reading_field _ HC _ _ _ _ _ HU H)
                 as (b & Hb & Hl)
           end.
           destruct (L.ro_accessor _ _ _ _ _ Ra _ _ Hb) as [-> ->].
@@ -854,7 +1029,7 @@ Proof.
     { intros Has.
       apply (proj1 (Hn (Atom_any_source a))) in Has as [Has | Hc];
         [ exact (Hup (Atom_any_source a') (IB Has)) | ].
-      inversion Hc; subst; unfold_rels.
+      invert_rule HC Hc; subst; unfold_rels.
       - exfalso. eapply (L.ro_any_source _ _ _ _ _ Ra). eassumption.
       - exfalso. eapply (L.ro_zero_alloc _ _ _ _ _ Ra). eassumption.
       - exfalso. eapply (L.ro_if_used _ _ _ _ _ Ra). eassumption.
@@ -863,7 +1038,7 @@ Proof.
           H' : mem_node ?from (t_any_source U) = true |- _ =>
             destruct (IA from H) as [Hal' | Has'];
             [ apply (Hcn (Atom_any_source a'));
-              eapply cn_any_source_alias; prem
+              apply (rules_of _ HC); eapply cn_any_source_alias; prem
             | exact (Hup (Atom_any_source a') Has') ]
         end.
       - exfalso. eapply (L.ro_parameter_to _ _ _ _ _ Ra). eassumption.
@@ -872,7 +1047,7 @@ Proof.
             destruct (L.ro_accessor _ _ _ _ _ Ra _ _ H) as [-> ->]
         end.
         apply (Hcn (Atom_any_source a')).
-        eapply cn_any_source_accessor; prem.
+        apply (rules_of _ HC); eapply cn_any_source_accessor; prem.
       - exfalso. eapply (L.ro_use _ _ _ _ _ Ra). eassumption. }
     (* sources *)
     assert (HD : ∀ y : node,
@@ -881,7 +1056,7 @@ Proof.
     { intros y Hs.
       apply (proj1 (Hn (Atom_sources a y))) in Hs as [Hs | Hc];
         [ exact (Hup (Atom_sources a' y) (ID y Hs)) | ].
-      inversion Hc; subst; unfold_rels.
+      invert_rule HC Hc; subst; unfold_rels.
       - exfalso. eapply (L.ro_constructor _ _ _ _ _ Ra). eassumption.
       - exfalso. eapply (L.ro_parameter_base _ _ _ _ _ Ra). eassumption.
       - assert (Hna' : mem_node a' (t_any_source U) = false).
@@ -893,7 +1068,7 @@ Proof.
             [ | rewrite Has' in Hna'; discriminate Hna' ]
         end.
         apply (Hcn (Atom_sources a' y)).
-        eapply cn_sources_alias; prem. }
+        apply (rules_of _ HC); eapply cn_sources_alias; prem. }
     split; [ exact HA | split; [ exact HB | exact HD ] ].
 Qed.
 
@@ -902,9 +1077,12 @@ End Widgets.
 (* Two nodes read off one node with the field of known arity, each only
    read into, have the same [any_source] and the same [sources], at each
    stage. *)
-Theorem schedule_apply_widgets : schedule_apply_widgets_statement.
+Lemma apply_widgets_with (C : rules) (HC : rules_ok C)
+    (is_local : field -> bool) (F : facts) (T : tables) :
+  is_local_slots_only is_local -> reached_with C is_local F T ->
+  check_widgets_read_only F = true -> check_apply_widgets F T = true.
 Proof.
-  intros is_local F T Hslots [Hreach _] Hcheck.
+  intros Hslots Hreach Hcheck.
   assert (Hknown : is_local known = false).
   { destruct (is_local known) eqn:E; [ | reflexivity ].
     destruct (Hslots _ E) as [[w Hw] | [fs Hfs]]; discriminate. }
@@ -921,10 +1099,12 @@ Proof.
   cbn beta iota in Hro, Hro'. rewrite P.field_eqb_refl in Hro, Hro'.
   cbn in Hro, Hro'.
   apply L.only_read_into_read_only in Hro, Hro'.
-  destruct (winv_reached is_local F n Hknown T Hreach a a' (conj Hro Hacc)
+  destruct (winv_reached_with C HC is_local F n Hknown T Hreach a a'
+              (conj Hro Hacc)
               (conj Hro' Hacc'))
     as (_ & HB & HD).
-  destruct (winv_reached is_local F n Hknown T Hreach a' a (conj Hro' Hacc')
+  destruct (winv_reached_with C HC is_local F n Hknown T Hreach a' a
+              (conj Hro' Hacc')
               (conj Hro Hacc))
     as (_ & HB' & _).
   cbn [negb orb]. apply andb_true_iff. split.
@@ -936,22 +1116,43 @@ Proof.
     exact (HD y (proj2 (P.mem_pair_In _ _ _) Hin)).
 Qed.
 
+(* Two nodes read off one node with the field of known arity, each only
+   read into, have the same [any_source] and the same [sources], at each
+   stage. *)
+Lemma winv_reached (is_local : field -> bool) (F : facts) (n : node) :
+  is_local known = false ->
+  ∀ U : tables, reached is_local F U -> winv F n U.
+Proof.
+  intros Hknown U HU.
+  exact (winv_reached_with concludes concludes_ok is_local F n Hknown U
+           (reached_with_of _ _ _ HU)).
+Qed.
+
+Theorem schedule_apply_widgets : schedule_apply_widgets_statement.
+Proof.
+  intros is_local F T Hslots [Hreach _] Hcheck.
+  exact (apply_widgets_with concludes concludes_ok is_local F T Hslots
+           (reached_with_of _ _ _ Hreach) Hcheck).
+Qed.
+
 (* ======================================================================== *)
 (* [check_unboxed_reads]                                                    *)
 (* ======================================================================== *)
 
 Section Flow.
 
+Variable C : rules.
+Hypothesis HC : rules_ok C.
 Variable is_local : field -> bool.
 Variable F : facts.
 Variable T : tables.
-Hypothesis Hreach : reached is_local F T.
+Hypothesis Hreach : reached_with C is_local F T.
 Hypothesis Hclosed : check_closed is_local F T = true.
 
 (* A node with a source has any source, or a source that has a source:
    each rule that gives a node a source gives it one of its own, or
    carries one along an alias, or gives it any source. *)
-Lemma sched_has_source_allocation (x : node) :
+Lemma sched_has_source_allocation_with (x : node) :
   mem_node x (t_has_source T) = true ->
   mem_node x (t_any_source T) = true
   ∨ ∃ s : node,
@@ -968,9 +1169,9 @@ Proof.
          | _ => True
          end).
   intros Hx. change (Pr (Atom_has_source x)).
-  apply (stage_ind is_local F T Pr); [ | exact Hreach | exact Hx ].
+  apply (stage_with_ind C is_local F T Pr); [ | exact Hreach | exact Hx ].
   intros f s U a HU Hincl IH Hcn.
-  destruct Hcn; cbn [Pr]; trivial; unfold_rels.
+  destruct_rule HC Hcn; cbn [Pr]; trivial; unfold_rels.
   - left. exact (Hincl (Atom_any_source x0) H0).
   - (* along an alias *)
     pose proof (IH (Atom_has_source from) H0) as IHf. cbn [Pr] in IHf.
@@ -999,7 +1200,7 @@ Proof.
 Qed.
 
 (* [any_usage] goes back along the aliases that carry a source. *)
-Lemma sched_sources_any_usage (y s : node) :
+Lemma sched_sources_any_usage_with (y s : node) :
   mem_pair y s (t_sources T) = true ->
   mem_node y (t_any_usage T) = true -> mem_node s (t_any_usage T) = true.
 Proof.
@@ -1012,9 +1213,9 @@ Proof.
          | _ => True
          end).
   intros Hys. change (Pr (Atom_sources y s)).
-  apply (stage_ind is_local F T Pr); [ | exact Hreach | exact Hys ].
+  apply (stage_with_ind C is_local F T Pr); [ | exact Hreach | exact Hys ].
   intros f s0 U a HU Hincl IH Hcn.
-  destruct Hcn; cbn [Pr]; trivial; unfold_rels.
+  destruct_rule HC Hcn; cbn [Pr]; trivial; unfold_rels.
   intros Hto. apply (IH (Atom_sources from source) H0).
   pose proof (Hincl (Atom_alias to_ from) H2) as Hal. unfold_rels.
   exact (any_usage_alias _ _ _ Hc to_ from Hto Hal).
@@ -1022,7 +1223,7 @@ Qed.
 
 (* What [usages b u] says: [u] is reached from [b] along aliases, so
    that it has any source if [b] has, and the sources of [b] otherwise. *)
-Lemma sched_usages_flow (b u : node) :
+Lemma sched_usages_flow_with (b u : node) :
   mem_pair b u (t_usages T) = true ->
   (mem_node b (t_any_source T) = true -> mem_node u (t_any_source T) = true)
   ∧ ∀ s : node,
@@ -1042,9 +1243,9 @@ Proof.
          | _ => True
          end).
   intros Hbu. change (Pr (Atom_usages b u)).
-  apply (stage_ind is_local F T Pr); [ | exact Hreach | exact Hbu ].
+  apply (stage_with_ind C is_local F T Pr); [ | exact Hreach | exact Hbu ].
   intros f s0 U a HU Hincl IH Hcn.
-  destruct Hcn; cbn [Pr]; trivial; unfold_rels.
+  destruct_rule HC Hcn; cbn [Pr]; trivial; unfold_rels.
   - split; [ exact (fun H => H) | intros s Hs; right; exact Hs ].
   - split; [ exact (fun H => H) | intros s Hs; right; exact Hs ].
   - destruct (IH (Atom_usages to_ usage) H0) as [IHany IHsrc].
@@ -1073,7 +1274,7 @@ Hypothesis Hnot_local : is_local f = false.
 (* The rules that give [x] an alias: the two that read the field [f]
    off [y], through a constructor that [y] is a use of or a source of
    [y]. *)
-Lemma sched_alias_into (from : node) :
+Lemma sched_alias_into_with (from : node) :
   mem_pair x from (t_alias T) = true ->
   (∃ b : node,
      (b, f, from) ∈ f_constructor F ∧ mem_pair b y (t_usages T) = true)
@@ -1081,9 +1282,9 @@ Lemma sched_alias_into (from : node) :
        mem_pair y bs (t_sources T) = true ∧ (bs, f, from) ∈ f_constructor F).
 Proof.
   intros Hal.
-  destruct (reached_support is_local F T Hreach (Atom_alias x from) Hal)
+  destruct (reached_with_support C is_local F T Hreach (Atom_alias x from) Hal)
     as (fs & ss & V & HV & Hincl & Hcn).
-  inversion Hcn; subst; unfold_rels.
+  invert_rule HC Hcn; subst; unfold_rels.
   - exfalso. eapply (L.ro_alias _ _ _ _ _ Hro). eassumption.
   - exfalso. eapply (L.ro_propagate _ _ _ _ _ Hro). eassumption.
   - match goal with
@@ -1122,7 +1323,8 @@ Proof.
     congruence.
   - match goal with
     | H : mem_field_node ?r x (t_reading_field V) = true |- _ =>
-        destruct (reached_reading_field _ _ _ _ _ HV H) as (b & Hb & Hl)
+        destruct (reached_with_reading_field _ HC _ _ _ _ _ HV H)
+          as (b & Hb & Hl)
     end.
     destruct (L.ro_accessor _ _ _ _ _ Hro _ _ Hb) as [-> ->].
     congruence.
@@ -1130,7 +1332,7 @@ Proof.
 Qed.
 
 (* [x] has any source through an alias, or as [y] has. *)
-Lemma sched_any_source_into :
+Lemma sched_any_source_into_with :
   mem_node x (t_any_source T) = true ->
   (∃ from : node,
      mem_pair x from (t_alias T) = true
@@ -1138,9 +1340,9 @@ Lemma sched_any_source_into :
   ∨ mem_node y (t_any_source T) = true.
 Proof.
   intros Has.
-  destruct (reached_support is_local F T Hreach (Atom_any_source x) Has)
+  destruct (reached_with_support C is_local F T Hreach (Atom_any_source x) Has)
     as (fs & ss & V & HV & Hincl & Hcn).
-  inversion Hcn; subst; unfold_rels.
+  invert_rule HC Hcn; subst; unfold_rels.
   - exfalso. eapply (L.ro_any_source _ _ _ _ _ Hro). eassumption.
   - exfalso. eapply (L.ro_zero_alloc _ _ _ _ _ Hro). eassumption.
   - exfalso. eapply (L.ro_if_used _ _ _ _ _ Hro). eassumption.
@@ -1165,7 +1367,7 @@ Proof.
 Qed.
 
 (* [x] has a source if it has any, or through an alias. *)
-Lemma sched_has_source_into :
+Lemma sched_has_source_into_with :
   mem_node x (t_has_source T) = true ->
   mem_node x (t_any_source T) = true
   ∨ ∃ from : node,
@@ -1173,9 +1375,9 @@ Lemma sched_has_source_into :
       ∧ mem_node from (t_has_source T) = true.
 Proof.
   intros Hhs.
-  destruct (reached_support is_local F T Hreach (Atom_has_source x) Hhs)
+  destruct (reached_with_support C is_local F T Hreach (Atom_has_source x) Hhs)
     as (fs & ss & V & HV & Hincl & Hcn).
-  inversion Hcn; subst; unfold_rels.
+  invert_rule HC Hcn; subst; unfold_rels.
   - left.
     match goal with
     | H : mem_node x (t_any_source V) = true |- _ =>
@@ -1197,6 +1399,100 @@ End Read_only.
 
 End Flow.
 
+Section Flow_schedule.
+
+Variable is_local : field -> bool.
+Variable F : facts.
+Variable T : tables.
+Hypothesis Hreach : reached is_local F T.
+Hypothesis Hclosed : check_closed is_local F T = true.
+
+(* A node with a source has any source, or a source that has a source:
+   each rule that gives a node a source gives it one of its own, or
+   carries one along an alias, or gives it any source. *)
+Lemma sched_has_source_allocation (x : node) :
+  mem_node x (t_has_source T) = true ->
+  mem_node x (t_any_source T) = true
+  ∨ ∃ s : node,
+      mem_pair x s (t_sources T) = true ∧ mem_node s (t_has_source T) = true.
+Proof.
+  exact (sched_has_source_allocation_with concludes concludes_ok is_local F T
+           (reached_with_of _ _ _ Hreach) Hclosed x).
+Qed.
+
+(* [any_usage] goes back along the aliases that carry a source. *)
+Lemma sched_sources_any_usage (y s : node) :
+  mem_pair y s (t_sources T) = true ->
+  mem_node y (t_any_usage T) = true -> mem_node s (t_any_usage T) = true.
+Proof.
+  exact (sched_sources_any_usage_with concludes concludes_ok is_local F T
+           (reached_with_of _ _ _ Hreach) Hclosed y s).
+Qed.
+
+(* What [usages b u] says: [u] is reached from [b] along aliases, so
+   that it has any source if [b] has, and the sources of [b] otherwise. *)
+Lemma sched_usages_flow (b u : node) :
+  mem_pair b u (t_usages T) = true ->
+  (mem_node b (t_any_source T) = true -> mem_node u (t_any_source T) = true)
+  ∧ ∀ s : node,
+      mem_pair b s (t_sources T) = true ->
+      mem_node u (t_any_source T) = true ∨ mem_pair u s (t_sources T) = true.
+Proof.
+  exact (sched_usages_flow_with concludes concludes_ok is_local F T
+           (reached_with_of _ _ _ Hreach) Hclosed b u).
+Qed.
+
+Section Read_only.
+
+Variable x : node.
+Variable f : field.
+Variable y : node.
+Hypothesis Hro : L.read_only F x f y false.
+Hypothesis Hnot_local : is_local f = false.
+
+(* The rules that give [x] an alias: the two that read the field [f]
+   off [y], through a constructor that [y] is a use of or a source of
+   [y]. *)
+Lemma sched_alias_into (from : node) :
+  mem_pair x from (t_alias T) = true ->
+  (∃ b : node,
+     (b, f, from) ∈ f_constructor F ∧ mem_pair b y (t_usages T) = true)
+  ∨ (∃ bs : node,
+       mem_pair y bs (t_sources T) = true ∧ (bs, f, from) ∈ f_constructor F).
+Proof.
+  exact (sched_alias_into_with concludes concludes_ok is_local F T
+           (reached_with_of _ _ _ Hreach) x f y Hro
+           Hnot_local from).
+Qed.
+
+(* [x] has any source through an alias, or as [y] has. *)
+Lemma sched_any_source_into :
+  mem_node x (t_any_source T) = true ->
+  (∃ from : node,
+     mem_pair x from (t_alias T) = true
+     ∧ mem_node from (t_any_source T) = true)
+  ∨ mem_node y (t_any_source T) = true.
+Proof.
+  exact (sched_any_source_into_with concludes concludes_ok is_local F T
+           (reached_with_of _ _ _ Hreach) x f y Hro).
+Qed.
+
+(* [x] has a source if it has any, or through an alias. *)
+Lemma sched_has_source_into :
+  mem_node x (t_has_source T) = true ->
+  mem_node x (t_any_source T) = true
+  ∨ ∃ from : node,
+      mem_pair x from (t_alias T) = true
+      ∧ mem_node from (t_has_source T) = true.
+Proof.
+  exact (sched_has_source_into_with concludes concludes_ok is_local F T
+           (reached_with_of _ _ _ Hreach) x f y Hro).
+Qed.
+
+End Read_only.
+
+End Flow_schedule.
+
 (* A read [x] of a node [y] that the allocation [a] to unbox dominates:
    [y] has no [any_usage], as [a] would have it; and the source of [x]
    comes, through the one alias the read gives it, from a field [f] of
@@ -1205,10 +1501,21 @@ End Flow.
    FlambdaReaperLeastProofs.least_unboxed_reads, with the rules that
    concluded each tuple at a stage of the schedule in place of its
    derivation. *)
-Theorem schedule_unboxed_reads : schedule_unboxed_reads_statement.
+Lemma unboxed_reads_with (C : rules) (HC : rules_ok C)
+    (is_local : field -> bool) (F : facts) (T : tables)
+    (cannot_change : list node) (max_unbox_size : nat)
+    (lambda_lifting : bool) :
+  reached_with C is_local F T -> check_closed is_local F T = true ->
+  check_reads_read_only is_local F (derive_dominated T)
+    (derive_to_unbox is_local F T cannot_change max_unbox_size
+       lambda_lifting)
+  = true ->
+  check_unboxed_reads F T (derive_dominated T)
+    (derive_to_unbox is_local F T cannot_change max_unbox_size
+       lambda_lifting)
+  = true.
 Proof.
-  intros is_local F T cannot_change max_unbox_size lambda_lifting
-    [Hreach Hclosed] Hcheck.
+  intros Hreach Hclosed Hcheck.
   pose proof (P.check_closed_sound is_local F T Hclosed) as Hc.
   set (to_unbox := derive_to_unbox is_local F T cannot_change
                      max_unbox_size lambda_lifting) in *.
@@ -1240,7 +1547,8 @@ Proof.
     apply negb_true_iff.
     destruct (mem_node y (t_any_usage T)) eqn:Hyu; [ | reflexivity ].
     exfalso.
-    pose proof (sched_sources_any_usage is_local F T Hreach Hclosed y a
+    pose proof (sched_sources_any_usage_with C HC is_local F T Hreach
+                  Hclosed y a
                   Hya Hyu) as Hau.
     rewrite (L.to_unbox_no_any_usage is_local F T cannot_change
                max_unbox_size lambda_lifting a Ha) in Hau.
@@ -1249,9 +1557,11 @@ Proof.
     assert (Hal : ∃ from : node,
                     mem_pair x from (t_alias T) = true
                     ∧ mem_node from (t_has_source T) = true).
-    { destruct (sched_has_source_into is_local F T Hreach x f y Hro Hhs)
+    { destruct (sched_has_source_into_with C HC is_local F T Hreach x f y
+                  Hro Hhs)
         as [Hany | (from & Hal & Hfrom)].
-      - destruct (sched_any_source_into is_local F T Hreach x f y Hro Hany)
+      - destruct (sched_any_source_into_with C HC is_local F T Hreach x f y
+                    Hro Hany)
           as [(from & Hal & Hfrom) | Hyany].
         + exists from. split; [ exact Hal | ].
           exact (has_source_any _ _ _ Hc from Hfrom).
@@ -1259,10 +1569,12 @@ Proof.
       - exists from. split; [ exact Hal | exact Hfrom ]. }
     destruct Hal as (from & Hal & Hfrom).
     assert (Hcons : (a, f, from) ∈ f_constructor F).
-    { destruct (sched_alias_into is_local F T Hreach x f y Hro Hnl from Hal)
+    { destruct (sched_alias_into_with C HC is_local F T Hreach x f y Hro Hnl
+                  from Hal)
         as [(b & Hb & Hu) | (bs & Hs & Hb)].
       - (* [b] flows to [y]: a source of [y] with a source *)
-        destruct (sched_usages_flow is_local F T Hreach Hclosed b y Hu)
+        destruct (sched_usages_flow_with C HC is_local F T Hreach Hclosed b y
+                    Hu)
           as [Hfa Hfs].
         assert (Hbs : mem_node b (t_any_source T) = false).
         { destruct (mem_node b (t_any_source T)) eqn:E; [ | reflexivity ].
@@ -1280,8 +1592,18 @@ Proof.
           in Hb.
         exact Hb. }
     apply (L.single_field_source_found F T a from f Hcons).
-    exact (sched_has_source_allocation is_local F T Hreach Hclosed from
+    exact (sched_has_source_allocation_with C HC is_local F T Hreach Hclosed
+             from
              Hfrom).
+Qed.
+
+Theorem schedule_unboxed_reads : schedule_unboxed_reads_statement.
+Proof.
+  intros is_local F T cannot_change max_unbox_size lambda_lifting
+    [Hreach Hclosed] Hcheck.
+  exact (unboxed_reads_with concludes concludes_ok is_local F T cannot_change
+           max_unbox_size lambda_lifting (reached_with_of _ _ _ Hreach)
+           Hclosed Hcheck).
 Qed.
 
 (* ======================================================================== *)

@@ -27,7 +27,11 @@
 
 (* The proofs of FlambdaReaperNeverReturnsScheduleSpec.v: those of
    FlambdaReaperNeverReturnsProofs.v with the checks of the tables of the
-   schedule in place of those of a least solution. Nothing here needs
+   schedule in place of those of a least solution. The check of the
+   witnesses of known arity ([known_witnesses_s]) is stated of the stages
+   of a relation of rules of FlambdaReaperScheduleProofs.v, the rules
+   before the fix of local fields or with it
+   (FlambdaReaperNeverReturnsScheduleLocalProofs.v). Nothing here needs
    review. *)
 
 From Stdlib Require Import ZArith List Bool Lia.
@@ -53,11 +57,19 @@ Import ListNotations.
 (* Abbreviations of the names this file uses from other modules. *)
 Module SC.
   Import FlambdaReaperScheduleProofs.
-  Abbreviation reached_support := reached_support (only parsing).
-  Abbreviation reached_reading_field := reached_reading_field
+  Abbreviation rules := rules (only parsing).
+  Abbreviation rules_ok := rules_ok (only parsing).
+  Abbreviation rules_of := rules_of (only parsing).
+  Abbreviation rules_cases := rules_cases (only parsing).
+  Abbreviation concludes_ok := concludes_ok (only parsing).
+  Abbreviation reached_with := reached_with (only parsing).
+  Abbreviation reached_with_of := reached_with_of (only parsing).
+  Abbreviation reached_with_support := reached_with_support (only parsing).
+  Abbreviation reached_with_reading_field := reached_with_reading_field
     (only parsing).
-  Abbreviation next_stage_incl := next_stage_incl (only parsing).
-  Abbreviation next_stage_concludes := next_stage_concludes (only parsing).
+  Abbreviation next_stage_with_incl := next_stage_with_incl (only parsing).
+  Abbreviation next_stage_with_concludes := next_stage_with_concludes
+    (only parsing).
   Abbreviation holds_empty := holds_empty (only parsing).
   Abbreviation schedule_apply_widgets := schedule_apply_widgets
     (only parsing).
@@ -133,17 +145,28 @@ Ltac unfold_rels :=
        s_has_source s_usages s_sources s_reading_field s_escaping_field
        s_field_used] in *.
 
+(* The rule of [C] that concluded [Hc], a tuple other than a [has_usage]:
+   one of [concludes], whose cases [inversion] gives. *)
+Ltac invert_rule HC Hc :=
+  let H := fresh "Hcn" in
+  destruct (SC.rules_cases _ HC _ _ _ _ _ _ Hc)
+    as [H | (? & ? & ? & ? & _)];
+  [ inversion H | discriminate ].
+
 (* ======================================================================== *)
 (* [check_known_witnesses]                                                  *)
 (* ======================================================================== *)
 
 Section Known.
 
+(* The rules. *)
+Variable C : SC.rules.
+Hypothesis HC : SC.rules_ok C.
 Variable a : acc.
 Variable is_local : field -> bool.
 Variable T : tables.
 Hypothesis Hloc : is_local_slots_only is_local.
-Hypothesis Hsched : schedule_solution is_local (facts_of_list (acc_facts a)) T.
+Hypothesis Hreach : SC.reached_with C is_local (facts_of_list (acc_facts a)) T.
 Hypothesis Hkf : ∀ id cd fct,
   (id, cd) ∈ acc_code_deps a -> fct ∈ acc_facts a ->
   cd_known_arity_call_witness cd ∈ LP.into_nodes fct ->
@@ -165,32 +188,33 @@ Qed.
 
 (* A stage with a tuple has every input any source. *)
 Lemma inputs_in (U : tables) (b : atom) (x : node) :
-  reached is_local F U -> holds (solution_of_tables U) b = true ->
+  SC.reached_with C is_local F U -> holds (solution_of_tables U) b = true ->
   x ∈ f_any_source F -> mem_node x (t_any_source U) = true.
 Proof.
   intros HU Hb Hx. destruct HU as [ | f s U0 U HU0 Hn].
   - rewrite SC.holds_empty in Hb. discriminate Hb.
-  - apply (SC.next_stage_concludes _ _ _ _ _ _ (Atom_any_source x) Hn).
-    apply cn_any_source_input. exact Hx.
+  - apply (SC.next_stage_with_concludes _ _ _ _ _ _ _ (Atom_any_source x)
+             Hn).
+    apply (SC.rules_of _ HC). apply cn_any_source_input. exact Hx.
 Qed.
 
 (* Nothing is aliased into the witness of known arity of a code dep. *)
 Lemma no_alias_into_known_s (U : tables) (id : code_id) (cd : code_dep)
     (from : node) :
-  reached is_local F U -> (id, cd) ∈ acc_code_deps a ->
+  SC.reached_with C is_local F U -> (id, cd) ∈ acc_code_deps a ->
   mem_pair (cd_known_arity_call_witness cd) from (t_alias U) = false.
 Proof.
   intros HU Hin.
   destruct (mem_pair (cd_known_arity_call_witness cd) from (t_alias U))
     eqn:E; [ exfalso | reflexivity ].
-  destruct (SC.reached_support is_local F U HU
+  destruct (SC.reached_with_support C is_local F U HU
               (Atom_alias (cd_known_arity_call_witness cd) from) E)
     as (f & s & V & HV & _ & Hc).
   pose proof (fun fct => Hkf id cd fct Hin) as Hk.
-  inversion Hc; subst; unfold_rels;
+  invert_rule HC Hc; subst; unfold_rels;
     try match goal with
     | H : mem_field_node ?r _ (t_reading_field V) = true |- _ =>
-        destruct (SC.reached_reading_field _ _ _ _ _ HV H)
+        destruct (SC.reached_with_reading_field _ HC _ _ _ _ _ HV H)
           as (b0 & Hb0 & _)
     end;
     match goal with
@@ -212,15 +236,15 @@ Qed.
    itself. *)
 Lemma known_sources_s (U : tables) (id : code_id) (cd : code_dep)
     (s : node) :
-  reached is_local F U -> (id, cd) ∈ acc_code_deps a ->
+  SC.reached_with C is_local F U -> (id, cd) ∈ acc_code_deps a ->
   mem_pair (cd_known_arity_call_witness cd) s (t_sources U) = true ->
   s = cd_known_arity_call_witness cd.
 Proof.
   intros HU Hin Hs.
-  destruct (SC.reached_support is_local F U HU
+  destruct (SC.reached_with_support C is_local F U HU
               (Atom_sources (cd_known_arity_call_witness cd) s) Hs)
     as (f & s0 & V & HV & _ & Hc).
-  inversion Hc; subst; unfold_rels; try reflexivity.
+  invert_rule HC Hc; subst; unfold_rels; try reflexivity.
   match goal with
   | H : mem_pair (cd_known_arity_call_witness cd) ?from (t_alias V) = true
     |- _ => rewrite (no_alias_into_known_s V id cd from HV Hin) in H;
@@ -238,7 +262,7 @@ Hypothesis Hro : LP.read_only F x known n true.
    concluded from a constructor of that field, or comes with any source
    of the node. *)
 Lemma widget_alias_s (U : tables) :
-  reached is_local F U ->
+  SC.reached_with C is_local F U ->
   ∀ from : node,
     mem_pair x from (t_alias U) = true ->
     (∃ b : node, (b, known, from) ∈ f_constructor F)
@@ -249,8 +273,8 @@ Proof.
   - cbn in Hal. discriminate Hal.
   - apply (proj1 (Hn (Atom_alias x from))) in Hal as [Hal | Hc].
     + destruct (IH from Hal) as [H | H]; [ left; exact H | right ].
-      exact (SC.next_stage_incl _ _ _ _ _ _ (Atom_any_source x) Hn H).
-    + inversion Hc; subst; unfold_rels.
+      exact (SC.next_stage_with_incl _ _ _ _ _ _ _ (Atom_any_source x) Hn H).
+    + invert_rule HC Hc; subst; unfold_rels.
       * exfalso. eapply (LP.ro_alias _ _ _ _ _ Hro). eassumption.
       * exfalso. eapply (LP.ro_propagate _ _ _ _ _ Hro). eassumption.
       * match goal with
@@ -258,8 +282,9 @@ Proof.
             destruct (LP.ro_if_any_source _ _ _ _ _ Hro _ _ H) as [_ ->]
         end.
         right.
-        apply (SC.next_stage_concludes _ _ _ _ _ _ (Atom_any_source x) Hn).
-        eapply cn_any_source_accessor; unfold_rels;
+        apply (SC.next_stage_with_concludes _ _ _ _ _ _ _ (Atom_any_source x)
+                 Hn).
+        apply (SC.rules_of _ HC). eapply cn_any_source_accessor; unfold_rels;
           first [ reflexivity | eassumption ].
       * match goal with
         | H : (x, _, _) ∈ f_accessor F |- _ =>
@@ -284,7 +309,7 @@ Proof.
         congruence.
       * match goal with
         | H : mem_field_node ?r x (t_reading_field U) = true |- _ =>
-            destruct (SC.reached_reading_field _ _ _ _ _ HU H)
+            destruct (SC.reached_with_reading_field _ HC _ _ _ _ _ HU H)
               as (b0 & Hb0 & Hl)
         end.
         destruct (LP.ro_accessor _ _ _ _ _ Hro _ _ Hb0) as [-> ->].
@@ -298,10 +323,10 @@ Lemma known_source_s (s : node) :
   ∃ id cd, (id, cd) ∈ acc_code_deps a ∧ s = cd_known_arity_call_witness cd.
 Proof.
   intros Hs. apply (proj2 (mem_pair_In _ _ _)) in Hs.
-  destruct (SC.reached_support is_local F T (proj1 Hsched)
+  destruct (SC.reached_with_support C is_local F T Hreach
               (Atom_sources x s) Hs)
     as (f & s0 & V & HV & _ & Hc).
-  inversion Hc; subst; unfold_rels.
+  invert_rule HC Hc; subst; unfold_rels.
   - exfalso. eapply (LP.ro_constructor _ _ _ _ _ Hro). eassumption.
   - exfalso. eapply (LP.ro_parameter_base _ _ _ _ _ Hro). eassumption.
   - match goal with
@@ -368,7 +393,8 @@ Proof.
   pose proof (LP.traverse_widgets_read_only u e) as Hro.
   unfold unit_code_deps.
   rewrite traverse_unit_acc_facts in Hsched, Hro |- *.
-  exact (known_witnesses_s _ is_local T Hloc Hsched Hkf Hcons Hro).
+  exact (known_witnesses_s concludes SC.concludes_ok _ is_local T Hloc
+           (SC.reached_with_of _ _ _ (proj1 Hsched)) Hkf Hcons Hro).
 Qed.
 
 (* ======================================================================== *)

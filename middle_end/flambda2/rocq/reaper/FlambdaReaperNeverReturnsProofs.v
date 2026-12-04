@@ -110,8 +110,48 @@ Module WP.
   Abbreviation bound_code_metadata_codes :=
     bound_code_metadata_codes (only parsing).
 End WP.
-Module WA := FlambdaReaperWrapperAutoProofs.
-Module LP := FlambdaReaperLeastProofs.
+Module WA.
+  Import FlambdaReaperWrapperAutoProofs.
+  Abbreviation accessor_in := accessor_in (only parsing).
+  Abbreviation alias_in := alias_in (only parsing).
+  Abbreviation any_source_of := any_source_of (only parsing).
+  Abbreviation constructor_in := constructor_in (only parsing).
+  Abbreviation if_any_source_in := if_any_source_in (only parsing).
+  Abbreviation parameter_in := parameter_in (only parsing).
+  Abbreviation propagate_in := propagate_in (only parsing).
+  Abbreviation traverse_known_witnesses :=
+    traverse_known_witnesses (only parsing).
+  Module KnownWitnesses.
+    Import FlambdaReaperWrapperAutoProofs.KnownWitnesses.
+    Abbreviation known_fact := known_fact (only parsing).
+    Abbreviation unit_known := unit_known (only parsing).
+  End KnownWitnesses.
+End WA.
+Module LP.
+  Import FlambdaReaperLeastProofs.
+  Abbreviation alias_into_local := alias_into_local (only parsing).
+  Abbreviation least_apply_widgets := least_apply_widgets (only parsing).
+  Abbreviation least_apply_widgets_local :=
+    least_apply_widgets_local (only parsing).
+  Abbreviation least_closed := least_closed (only parsing).
+  Abbreviation least_field_used_exact := least_field_used_exact (only parsing).
+  Abbreviation least_field_used_exact_local :=
+    least_field_used_exact_local (only parsing).
+  Abbreviation least_local_checks := least_local_checks (only parsing).
+  Abbreviation least_local_closed := least_local_closed (only parsing).
+  Abbreviation least_local_derivable := least_local_derivable (only parsing).
+  Abbreviation least_local_holds := least_local_holds (only parsing).
+  Abbreviation only_read_into_read_only :=
+    only_read_into_read_only (only parsing).
+  Abbreviation read_only := read_only (only parsing).
+  Abbreviation sources_into_local := sources_into_local (only parsing).
+  Abbreviation traverse_widgets_read_only :=
+    traverse_widgets_read_only (only parsing).
+  Module AutoWidgets.
+    Import FlambdaReaperLeastProofs.AutoWidgets.
+    Abbreviation into_nodes := into_nodes (only parsing).
+  End AutoWidgets.
+End LP.
 Module RCL.
   Import FlambdaReaperUnboxingRefinesClosuresProofs.
   Abbreviation rebuild_repr_fixed_observably_never_returns :=

@@ -27,7 +27,10 @@
 
 (* The proofs of FlambdaReaperNeverReturnsScheduleLocalSpec.v: those of
    FlambdaReaperNeverReturnsScheduleProofs.v, for the stages of the
-   schedule with the rule of the fix. Nothing here needs review. *)
+   schedule with the rule of the fix: the check of the witnesses of known
+   arity is that of FlambdaReaperNeverReturnsScheduleProofs.v for the
+   rules with the fix (FlambdaReaperScheduleLocalProofs
+   .concludes_local_ok). Nothing here needs review. *)
 
 From Stdlib Require Import ZArith List Bool Lia.
 From OxCamlStdlib Require Import OxCamlLogic OxCamlList.
@@ -53,52 +56,30 @@ Import ListNotations.
 (* Abbreviations of the names this file uses from other modules. *)
 Module SL.
   Import FlambdaReaperScheduleLocalProofs.
-  Abbreviation reached_support := reached_support (only parsing).
-  Abbreviation reached_reading_field := reached_reading_field
-    (only parsing).
-  Abbreviation next_stage_incl := next_stage_incl (only parsing).
-  Abbreviation next_stage_concludes := next_stage_concludes (only parsing).
-  Abbreviation holds_empty := holds_empty (only parsing).
   Abbreviation schedule_local_apply_widgets := schedule_local_apply_widgets
     (only parsing).
   Abbreviation schedule_local_field_used_exact :=
     schedule_local_field_used_exact (only parsing).
   Abbreviation schedule_local_checks := schedule_local_checks
     (only parsing).
+  Abbreviation concludes_local_ok := concludes_local_ok (only parsing).
+  Abbreviation reached_local_with := reached_local_with (only parsing).
 End SL.
 
 Module WA.
   Import FlambdaReaperWrapperAutoProofs.
-  Abbreviation alias_in := alias_in (only parsing).
-  Abbreviation propagate_in := propagate_in (only parsing).
-  Abbreviation if_any_source_in := if_any_source_in (only parsing).
-  Abbreviation accessor_in := accessor_in (only parsing).
-  Abbreviation constructor_in := constructor_in (only parsing).
-  Abbreviation parameter_in := parameter_in (only parsing).
-  Abbreviation any_source_of := any_source_of (only parsing).
   Abbreviation unit_known := KnownWitnesses.unit_known (only parsing).
-  Abbreviation known_fact := KnownWitnesses.known_fact (only parsing).
 End WA.
 
 Module LP.
   Import FlambdaReaperLeastProofs.
-  Abbreviation read_only := read_only (only parsing).
-  Abbreviation ro_alias := ro_alias (only parsing).
-  Abbreviation ro_propagate := ro_propagate (only parsing).
-  Abbreviation ro_if_any_source := ro_if_any_source (only parsing).
-  Abbreviation ro_accessor := ro_accessor (only parsing).
-  Abbreviation ro_parameter_to := ro_parameter_to (only parsing).
-  Abbreviation ro_parameter_base := ro_parameter_base (only parsing).
-  Abbreviation ro_constructor := ro_constructor (only parsing).
-  Abbreviation only_read_into_read_only := only_read_into_read_only
-    (only parsing).
   Abbreviation traverse_widgets_read_only := traverse_widgets_read_only
     (only parsing).
-  Abbreviation into_nodes := AutoWidgets.into_nodes (only parsing).
 End LP.
 
 Module NRS.
   Import FlambdaReaperNeverReturnsScheduleProofs.
+  Abbreviation known_witnesses_s := known_witnesses_s (only parsing).
   Abbreviation sched_unit_checked := sched_unit_checked (only parsing).
   Abbreviation sched_repr_unboxing_checked := sched_repr_unboxing_checked
     (only parsing).
@@ -117,244 +98,9 @@ Module NRP.
     RCL.rebuild_repr_fixed_refines_cc_never_returns (only parsing).
 End NRP.
 
-Abbreviation known := (Field_call_witness Known_arity_code_pointer).
-
-Ltac unfold_rels :=
-  cbn [graph_of_facts solution_of_tables holds g_alias g_use g_accessor
-       g_constructor g_argument g_parameter g_propagate
-       g_alias_if_any_source g_any_usage g_any_source g_any_source_if_used
-       g_zero_alloc_source s_alias s_any_usage s_any_source s_has_usage
-       s_has_source s_usages s_sources s_reading_field s_escaping_field
-       s_field_used] in *.
-
 (* ======================================================================== *)
 (* [check_known_witnesses]                                                  *)
 (* ======================================================================== *)
-
-Section Known.
-
-Variable a : acc.
-Variable is_local : field -> bool.
-Variable T : tables.
-Hypothesis Hloc : is_local_slots_only is_local.
-Hypothesis Hsched : schedule_solution_local is_local (facts_of_list (acc_facts
-  a)) T.
-Hypothesis Hkf : ∀ id cd fct,
-  (id, cd) ∈ acc_code_deps a -> fct ∈ acc_facts a ->
-  cd_known_arity_call_witness cd ∈ LP.into_nodes fct ->
-  WA.known_fact id cd fct.
-Hypothesis Hcons : ∀ b from,
-  Fact_constructor b known from ∈ acc_facts a ->
-  (∃ id cd, (id, cd) ∈ acc_code_deps a
-            ∧ from = cd_known_arity_call_witness cd)
-  ∨ Fact_any_source from ∈ acc_facts a.
-
-Abbreviation F := (facts_of_list (acc_facts a)).
-Abbreviation G := (graph_of_facts F).
-
-Lemma known_not_local_s : is_local known = false.
-Proof.
-  destruct (is_local known) eqn:E; [ | reflexivity ].
-  destruct (Hloc _ E) as [(w & Hw) | (fs & Hfs)]; discriminate.
-Qed.
-
-(* A stage with a tuple has every input any source. *)
-Lemma inputs_in (U : tables) (b : atom) (x : node) :
-  reached_local is_local F U -> holds (solution_of_tables U) b = true ->
-  x ∈ f_any_source F -> mem_node x (t_any_source U) = true.
-Proof.
-  intros HU Hb Hx. destruct HU as [ | f s U0 U HU0 Hn].
-  - rewrite SL.holds_empty in Hb. discriminate Hb.
-  - apply (SL.next_stage_concludes _ _ _ _ _ _ (Atom_any_source x) Hn).
-    apply cnl_any_source_input. exact Hx.
-Qed.
-
-(* Nothing is aliased into the witness of known arity of a code dep. *)
-Lemma no_alias_into_known_s (U : tables) (id : code_id) (cd : code_dep)
-    (from : node) :
-  reached_local is_local F U -> (id, cd) ∈ acc_code_deps a ->
-  mem_pair (cd_known_arity_call_witness cd) from (t_alias U) = false.
-Proof.
-  intros HU Hin.
-  destruct (mem_pair (cd_known_arity_call_witness cd) from (t_alias U))
-    eqn:E; [ exfalso | reflexivity ].
-  destruct (SL.reached_support is_local F U HU
-              (Atom_alias (cd_known_arity_call_witness cd) from) E)
-    as (f & s & V & HV & _ & Hc).
-  pose proof (fun fct => Hkf id cd fct Hin) as Hk.
-  inversion Hc; subst; unfold_rels;
-    try match goal with
-    | H : mem_field_node ?r _ (t_reading_field V) = true |- _ =>
-        destruct (SL.reached_reading_field _ _ _ _ _ HV H)
-          as (b0 & Hb0 & _)
-    end;
-    match goal with
-    | H : (_, _) ∈ f_alias _ |- _ =>
-      exact (Hk _ (WA.alias_in _ _ _ H) (or_introl eq_refl))
-    | H : (_, _, _) ∈ f_propagate _ |- _ =>
-      exact (Hk _ (WA.propagate_in _ _ _ _ H) (or_introl eq_refl))
-    | H : (_, _, _) ∈ f_alias_if_any_source _ |- _ =>
-      exact (Hk _ (WA.if_any_source_in _ _ _ _ H) (or_introl eq_refl))
-    | H : (_, _, cd_known_arity_call_witness cd) ∈ f_parameter _ |- _ =>
-      exact (Hk _ (WA.parameter_in _ _ _ _ H) (or_intror (or_introl eq_refl))
-               eq_refl)
-    | H : (cd_known_arity_call_witness cd, _, _) ∈ f_accessor _ |- _ =>
-      exact (Hk _ (WA.accessor_in _ _ _ _ H) (or_introl eq_refl))
-    end.
-Qed.
-
-(* The one source of the witness of known arity of a code dep is
-   itself. *)
-Lemma known_sources_s (U : tables) (id : code_id) (cd : code_dep)
-    (s : node) :
-  reached_local is_local F U -> (id, cd) ∈ acc_code_deps a ->
-  mem_pair (cd_known_arity_call_witness cd) s (t_sources U) = true ->
-  s = cd_known_arity_call_witness cd.
-Proof.
-  intros HU Hin Hs.
-  destruct (SL.reached_support is_local F U HU
-              (Atom_sources (cd_known_arity_call_witness cd) s) Hs)
-    as (f & s0 & V & HV & _ & Hc).
-  inversion Hc; subst; unfold_rels; try reflexivity.
-  match goal with
-  | H : mem_pair (cd_known_arity_call_witness cd) ?from (t_alias V) = true
-    |- _ => rewrite (no_alias_into_known_s V id cd from HV Hin) in H;
-            discriminate H
-  end.
-Qed.
-
-Section Widget.
-
-Variable x n : node.
-Hypothesis Hacc : (x, known, n) ∈ f_accessor F.
-Hypothesis Hro : LP.read_only F x known n true.
-
-(* An alias of a node read off [n] with the field of known arity is
-   concluded from a constructor of that field, or comes with any source
-   of the node. *)
-Lemma widget_alias_s (U : tables) :
-  reached_local is_local F U ->
-  ∀ from : node,
-    mem_pair x from (t_alias U) = true ->
-    (∃ b : node, (b, known, from) ∈ f_constructor F)
-    ∨ mem_node x (t_any_source U) = true.
-Proof.
-  pose proof known_not_local_s as Hknown.
-  induction 1 as [ | f s U U' HU IH Hn]; intros from Hal.
-  - cbn in Hal. discriminate Hal.
-  - apply (proj1 (Hn (Atom_alias x from))) in Hal as [Hal | Hc].
-    + destruct (IH from Hal) as [H | H]; [ left; exact H | right ].
-      exact (SL.next_stage_incl _ _ _ _ _ _ (Atom_any_source x) Hn H).
-    + inversion Hc; subst; unfold_rels.
-      * exfalso. eapply (LP.ro_alias _ _ _ _ _ Hro). eassumption.
-      * exfalso. eapply (LP.ro_propagate _ _ _ _ _ Hro). eassumption.
-      * match goal with
-        | H : (_, x, _) ∈ f_alias_if_any_source F |- _ =>
-            destruct (LP.ro_if_any_source _ _ _ _ _ Hro _ _ H) as [_ ->]
-        end.
-        right.
-        apply (SL.next_stage_concludes _ _ _ _ _ _ (Atom_any_source x) Hn).
-        eapply cnl_any_source_accessor; unfold_rels;
-          first [ reflexivity | eassumption ].
-      * match goal with
-        | H : (x, _, _) ∈ f_accessor F |- _ =>
-            destruct (LP.ro_accessor _ _ _ _ _ Hro _ _ H) as [-> ->]
-        end.
-        left. eexists. eassumption.
-      * match goal with
-        | H : (x, _, _) ∈ f_accessor F |- _ =>
-            destruct (LP.ro_accessor _ _ _ _ _ Hro _ _ H) as [-> ->]
-        end.
-        congruence.
-      * exfalso. eapply (LP.ro_parameter_to _ _ _ _ _ Hro). eassumption.
-      * match goal with
-        | H : (x, _, _) ∈ f_accessor F |- _ =>
-            destruct (LP.ro_accessor _ _ _ _ _ Hro _ _ H) as [-> ->]
-        end.
-        left. eexists. eassumption.
-      * match goal with
-        | H : (x, _, _) ∈ f_accessor F |- _ =>
-            destruct (LP.ro_accessor _ _ _ _ _ Hro _ _ H) as [-> ->]
-        end.
-        congruence.
-      * match goal with
-        | H : mem_field_node ?r x (t_reading_field U) = true |- _ =>
-            destruct (SL.reached_reading_field _ _ _ _ _ HU H)
-              as (b0 & Hb0 & Hl)
-        end.
-        destruct (LP.ro_accessor _ _ _ _ _ Hro _ _ Hb0) as [-> ->].
-        congruence.
-      * exfalso. eapply (LP.ro_parameter_to _ _ _ _ _ Hro). eassumption.
-Qed.
-
-(* The sources of [x] are witnesses of known arity of code deps. *)
-Lemma known_source_s (s : node) :
-  (x, s) ∈ t_sources T ->
-  ∃ id cd, (id, cd) ∈ acc_code_deps a ∧ s = cd_known_arity_call_witness cd.
-Proof.
-  intros Hs. apply (proj2 (mem_pair_In _ _ _)) in Hs.
-  destruct (SL.reached_support is_local F T (proj1 Hsched)
-              (Atom_sources x s) Hs)
-    as (f & s0 & V & HV & _ & Hc).
-  inversion Hc; subst; unfold_rels.
-  - exfalso. eapply (LP.ro_constructor _ _ _ _ _ Hro). eassumption.
-  - exfalso. eapply (LP.ro_parameter_base _ _ _ _ _ Hro). eassumption.
-  - match goal with
-    | Hal : mem_pair x ?from (t_alias V) = true,
-      Hsf : mem_pair ?from s (t_sources V) = true,
-      Hgf : mem_node ?from (t_any_source V) = false,
-      Hgx : mem_node x (t_any_source V) = false |- _ =>
-        destruct (widget_alias_s V HV from Hal) as [(b & Hb) | Hax];
-        [ | rewrite Hax in Hgx; discriminate Hgx ];
-        destruct (Hcons _ _ (WA.constructor_in _ _ _ _ Hb))
-          as [(id & cd & Hin & ->) | Hany];
-        [ exists id, cd; split; [ exact Hin | ];
-          exact (known_sources_s V id cd s HV Hin Hsf)
-        | rewrite (inputs_in V (Atom_sources from s) _ HV Hsf
-                     (WA.any_source_of _ _ Hany)) in Hgf;
-          discriminate Hgf ]
-    end.
-Qed.
-
-End Widget.
-
-Lemma known_witnesses_s :
-  check_widgets_read_only F = true ->
-  FlambdaReaperWrapperSpec.check_known_witnesses F T (acc_code_deps a)
-  = true.
-Proof.
-  intros Hro. unfold check_widgets_read_only in Hro.
-  rewrite forallb_forall in Hro.
-  unfold FlambdaReaperWrapperSpec.check_known_witnesses.
-  apply andb_true_intro. split.
-  - apply forallb_forall. intros [[x f] n] Hacc. cbv beta iota.
-    destruct (field_eqb f known) eqn:Ef; [ | reflexivity ].
-    apply field_eqb_eq in Ef. subst f. cbn [negb orb].
-    pose proof (Hro _ Hacc) as Hrx. cbv beta iota in Hrx.
-    rewrite field_eqb_refl in Hrx. cbn [negb orb] in Hrx.
-    apply LP.only_read_into_read_only in Hrx.
-    apply forallb_forall. intros [x' s] Hs. cbv beta iota.
-    destruct (node_eqb x' x) eqn:Ex; [ | reflexivity ].
-    apply node_eqb_eq in Ex. subst x'.
-    destruct (mem_node s (t_has_source T)); [ | reflexivity ].
-    cbn [negb orb].
-    destruct (known_source_s x n Hacc Hrx s Hs) as (id & cd & Hin & ->).
-    apply existsb_exists. exists (id, cd). split; [ exact Hin | ].
-    apply node_eqb_refl.
-  - apply forallb_forall. intros [id cd] Hin. apply forallb_forall.
-    intros [[w f] r] Hcw. cbv beta iota.
-    destruct (node_eqb w (cd_known_arity_call_witness cd)) eqn:Ew;
-      [ | reflexivity ].
-    apply node_eqb_eq in Ew. subst w. cbn [negb orb].
-    pose proof (Hkf id cd _ Hin (WA.constructor_in _ _ _ _ Hcw)
-                  (or_introl eq_refl)) as Hk.
-    destruct f as [ | | | | | | | [ i | ] | ]; try reflexivity;
-      cbn [WA.known_fact] in Hk.
-    + rewrite Hk. apply node_eqb_refl.
-    + rewrite Hk. apply node_eqb_refl.
-Qed.
-
-End Known.
 
 Theorem schedule_local_known_witnesses :
   schedule_local_known_witnesses_statement.
@@ -364,7 +110,9 @@ Proof.
   pose proof (LP.traverse_widgets_read_only u e) as Hro.
   unfold unit_code_deps.
   rewrite traverse_unit_acc_facts in Hsched, Hro |- *.
-  exact (known_witnesses_s _ is_local T Hloc Hsched Hkf Hcons Hro).
+  exact (NRS.known_witnesses_s concludes_local SL.concludes_local_ok _
+           is_local T Hloc (SL.reached_local_with _ _ _ (proj1 Hsched)) Hkf
+           Hcons Hro).
 Qed.
 
 (* ======================================================================== *)
