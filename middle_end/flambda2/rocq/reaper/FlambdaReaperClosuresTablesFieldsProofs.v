@@ -385,7 +385,7 @@ Abbreviation fsf a g b := (g_constructor G a (Field_function_slot g) b).
 Hypothesis Hflow : in_flow_fragment e = true.
 Hypothesis Hwfu : well_formed_unit u e = true.
 Hypothesis Honce : variables_bound_once e = true.
-Hypothesis Hleast : least_solution is_local F T.
+Hypothesis Htabs_closed : closed is_local G sol.
 Hypothesis Htables :
   analysis_tables is_local F T cannot_change max_unbox_size lambda_lifting
     dominated to_unbox tcr
@@ -397,7 +397,7 @@ Hypothesis Hlk :
   = Some r.
 
 Lemma closed_tables : closed is_local G sol.
-Proof. exact (TP.least_closed_tables is_local F T (or_introl Hleast)). Qed.
+Proof. exact Htabs_closed. Qed.
 
 Lemma sets_of_traversal :
   FlambdaReaperTypesTraversalSpec.function_slots_of_sets G.
@@ -406,7 +406,7 @@ Proof. exact (TTP.function_slots_of_sets_traversal u e Hflow Hwfu Honce). Qed.
 (* A field of [r] is a value slot read from a closure of the set of an
    allocation [x0] of [tcr], which holds it, and of which [x] is a
    closure. *)
-Lemma field_origin (f : field) (uf : unboxed_field) :
+Lemma field_origin_closed (f : field) (uf : unboxed_field) :
   (f, uf) ∈ cr_fields r ->
   ∃ (x0 : node) (w : value_slot) (use : field_use) (from : node),
     f = Field_value_slot w ∧ x0 ∈ tcr
@@ -463,6 +463,14 @@ Proof.
 Qed.
 
 End Let_fields.
+
+(* [field_origin_closed] of a least solution. *)
+Definition field_origin is_local u e T cannot_change max_unbox_size
+    lambda_lifting dominated to_unbox tcr x slot decls vs r Hflow Hwfu
+    (Hleast : least_solution is_local (traverse_unit Auto u e) T) :=
+  field_origin_closed is_local u e T cannot_change max_unbox_size
+    lambda_lifting dominated to_unbox tcr x slot decls vs r Hflow Hwfu
+    (TP.least_closed_tables is_local _ T (or_introl Hleast)).
 
 Theorem changed_field_used : changed_field_used_statement.
 Proof.

@@ -28,7 +28,8 @@
 (* The proofs of FlambdaReaperClosuresTablesFieldsScheduleSpec.v: those of
    FlambdaReaperClosuresTablesFieldsProofs.v, with [types_facts] of the
    tables of the schedule (FlambdaReaperTypesScheduleProofs.v) in place of
-   [least_either], and the refinements of
+   [least_either], the lemmas of its section [Let_fields], which take
+   closed tables, and the refinements of
    FlambdaReaperClosuresTablesScheduleSpec.v. Nothing here needs
    review. *)
 
@@ -81,109 +82,19 @@ Module SCT.
     schedule_repr_frag_local (only parsing).
 End SCT.
 
-Section Let_fields.
+(* The lemmas of the section [Let_fields] of
+   FlambdaReaperClosuresTablesFieldsProofs.v, for the tables of the
+   schedule. *)
+Definition sched_field_origin is_local u e T cannot_change max_unbox_size
+    lambda_lifting dominated to_unbox tcr x slot decls vs r Hflow Hwfu
+    (Hsched : schedule_solution is_local (traverse_unit Auto u e) T) :=
+  field_origin_closed is_local u e T cannot_change max_unbox_size
+    lambda_lifting dominated to_unbox tcr x slot decls vs r Hflow Hwfu
+    (check_closed_sound is_local _ T (proj2 Hsched)).
 
-Variable is_local : field -> bool.
-Variable u : unit_interface.
-Variable e : expr.
-Variable T : tables.
-Variable cannot_change : list node.
-Variable max_unbox_size : nat.
-Variable lambda_lifting : bool.
-Variable dominated : list (node * node).
-Variable to_unbox tcr : list node.
-Variable x : variable.
-Variable slot : function_slot.
-Variable decls : list (function_slot * code_id).
-Variable vs : list (value_slot * simple).
-Variable r : closure_repr.
+Definition sched_closure_of_x := closure_of_x.
 
-Abbreviation F := (traverse_unit Auto u e).
-Abbreviation G := (graph_of_facts F).
-Abbreviation sol := (solution_of_tables T).
-Abbreviation fsf a g b := (g_constructor G a (Field_function_slot g) b).
-
-Hypothesis Hflow : in_flow_fragment e = true.
-Hypothesis Hwfu : well_formed_unit u e = true.
-Hypothesis Honce : variables_bound_once e = true.
-Hypothesis Hsched : schedule_solution is_local F T.
-Hypothesis Htables :
-  analysis_tables is_local F T cannot_change max_unbox_size lambda_lifting
-    dominated to_unbox tcr
-  = true.
-Hypothesis Hx : (x, Closure_of_set slot decls vs) ∈ let_bindings e.
-Hypothesis Hlk :
-  Keyed.lookup node_eqb (Node_variable x)
-    (unit_changed_representations is_local F T dominated to_unbox tcr e)
-  = Some r.
-
-Lemma sched_closed_tables : closed is_local G sol.
-Proof. exact (check_closed_sound is_local F T (proj2 Hsched)). Qed.
-
-Lemma sched_sets_of_traversal :
-  FlambdaReaperTypesTraversalSpec.function_slots_of_sets G.
-Proof. exact (TTP.function_slots_of_sets_traversal u e Hflow Hwfu Honce). Qed.
-
-(* A field of [r] is a value slot read from a closure of the set of an
-   allocation [x0] of [tcr], which holds it, and of which [x] is a
-   closure. *)
-Lemma sched_field_origin (f : field) (uf : unboxed_field) :
-  (f, uf) ∈ cr_fields r ->
-  ∃ (x0 : node) (w : value_slot) (use : field_use) (from : node),
-    f = Field_value_slot w ∧ x0 ∈ tcr
-    ∧ (f, use)
-      ∈ get_fields_of_constructors F T is_local
-          (map snd (set_function_slots F x0))
-    ∧ (x0, f, from) ∈ f_constructor F
-    ∧ ∃ g : function_slot, fsf x0 g (Node_variable x).
-Proof.
-  intros Hfu.
-  pose proof (CTP.closure_let_self u e x slot decls vs Hflow Hwfu Hx) as Hxx.
-  unfold unit_changed_representations in Hlk.
-  apply (keyed_lookup_in node_eqb TP.node_eqb_decides) in Hlk.
-  destruct (reprs_in _ _ _ _ _ _ _ _ _ _ Hlk)
-    as (x0 & f0 & g & n' & Hx0 & Hg & Hd & Hfields).
-  rewrite (TTP.dominated_self is_local F T dominated sched_closed_tables
-             (tables_dominated _ _ _ _ _ _ _ _ _ Htables) f0 (Node_variable x)
-             (Node_variable x) slot Hxx Hd)
-    in Hg.
-  rewrite Hfields in Hfu.
-  destruct (mk_field_source _ _ _ _ _ _ _ _ _ _ _ Hfu) as [Hdata Hsrc].
-  destruct (source_constructor _ _ _ _ Hsrc) as (from & Hfrom).
-  pose proof (tcr_not_block _ _ _ _ _ _ _ _ _ Htables x0 from f Hx0 Hfrom)
-    as Hnb.
-  destruct (URP.mk_unboxed_fields_in _ _ _ _ _ _ _ _ _ _ _ Hfu)
-    as (use & Huse).
-  destruct f as [i k | w | fs | | | | cw | rc | ];
-    try discriminate Hdata; try discriminate Hnb.
-  exists x0, w, use, from.
-  split; [ reflexivity | split; [ exact Hx0 | split; [ exact Huse | ] ] ].
-  split; [ exact Hfrom | ].
-  exists g. exact (TP.set_function_slots_in F x0 g _ Hg).
-Qed.
-
-(* The closures of the set of [x0] are those of [x]. *)
-Lemma sched_closure_of_x (x0 c : node) (g : function_slot) :
-  fsf x0 g (Node_variable x) -> c ∈ map snd (set_function_slots F x0) ->
-  ∃ g' : function_slot, fsf (Node_variable x) g' c.
-Proof.
-  intros Hx0x Hc. apply in_map_iff in Hc as ([g' c'] & Ec & Hc).
-  cbn [snd] in Ec. subst c'.
-  pose proof (TP.set_function_slots_in F x0 g' c Hc) as Hx0c.
-  exists g'.
-  exact (proj1 ((proj2 (proj2 sched_sets_of_traversal)) x0 (Node_variable x) c g
-                  g' Hx0x) Hx0c).
-Qed.
-
-Lemma sched_in_set_closure_nodes (c : node) (g : function_slot) :
-  fsf (Node_variable x) g c -> c ∈ set_closure_nodes F (Node_variable x).
-Proof.
-  intros H. unfold set_closure_nodes. right. apply in_flat_map.
-  exists (Node_variable x, Field_function_slot g, c).
-  split; [ exact H | ]. rewrite node_eqb_refl. cbn. left. reflexivity.
-Qed.
-
-End Let_fields.
+Definition sched_in_set_closure_nodes := in_set_closure_nodes.
 
 Theorem schedule_changed_field_used : schedule_changed_field_used_statement.
 Proof.

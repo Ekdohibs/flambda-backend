@@ -1622,14 +1622,20 @@ End Live.
 (* Each code of the unit passes the check of [calls_code] for the code that
    is used and some result of which has no source, if the calls of its body
    to known code expect the results of that code. *)
-Lemma unit_codes_checked (is_local : field -> bool) (u : unit_interface)
+Lemma unit_codes_checked_closed (is_local : field -> bool) (u : unit_interface)
     (e : expr) (T : tables) :
   is_local_slots_only is_local ->
   in_flow_fragment e = true ->
   exn_handlers_well_formed e = true ->
   keys_and_groups_ok e = true ->
-  least_solution is_local (traverse_unit Auto u e) T
-  ∨ least_solution_local is_local (traverse_unit Auto u e) T ->
+  closed is_local (graph_of_facts (traverse_unit Auto u e))
+    (solution_of_tables T)
+  ∧ FlambdaReaperCallingConventionsSpec.check_apply_widgets
+      (traverse_unit Auto u e) T
+    = true
+  ∧ FlambdaReaperWrapperSpec.check_known_witnesses (traverse_unit Auto u e) T
+      (unit_code_deps Auto u e)
+    = true ->
   (∀ id c, (id, c) ∈ unit_codes e ->
      ∀ ap, ap ∈ term_calls (code_body c) ->
      ∀ id', code_id_actually_called (traverse_unit Auto u e)
@@ -1644,8 +1650,7 @@ Lemma unit_codes_checked (is_local : field -> bool) (u : unit_interface)
       id c.
 Proof.
   intros Hloc Hfrag Hewf Hkg Hleast Hknown_calls.
-  destruct (least_either_checks is_local u e T Hloc Hleast)
-    as (Hclosed & Hwid & Hknown).
+  destruct Hleast as (Hclosed & Hwid & Hknown).
   set (F := traverse_unit Auto u e) in *.
   set (S := solution_of_tables T) in *.
   set (cds := unit_code_deps Auto u e) in *.
@@ -1698,18 +1703,52 @@ Proof.
     cbn [metadata_of_code] in Hra. rewrite Hra, Hlen'. apply le_n.
 Qed.
 
-(* The fragment without the check gives the fragment with it, for the code
-   that is used and some result of which has no source, of a least
-   solution with the fix of local fields or without. *)
-Lemma unit_checked_either (is_local : field -> bool) (u : unit_interface)
-    (e : expr) (T : tables) (cc : node -> bool)
-    (unboxed : list (node * unboxed_fields)) :
+(* The same, of a least solution with the fix of local fields or
+   without. *)
+Lemma unit_codes_checked (is_local : field -> bool) (u : unit_interface)
+    (e : expr) (T : tables) :
   is_local_slots_only is_local ->
   in_flow_fragment e = true ->
   exn_handlers_well_formed e = true ->
   keys_and_groups_ok e = true ->
   least_solution is_local (traverse_unit Auto u e) T
   ∨ least_solution_local is_local (traverse_unit Auto u e) T ->
+  (∀ id c, (id, c) ∈ unit_codes e ->
+     ∀ ap, ap ∈ term_calls (code_body c) ->
+     ∀ id', code_id_actually_called (traverse_unit Auto u e)
+              (solution_of_tables T) ap
+            = Some id' ->
+     ∃ md, lookup id' (bound_code_metadata e) = Some md
+           ∧ ap_return_arity ap = cm_result_arity md) ->
+  ∀ id c, (id, c) ∈ unit_codes e ->
+    code_checked (traverse_unit Auto u e) (solution_of_tables T)
+      (unit_code_deps Auto u e) (bound_code_metadata e)
+      (used_never_returns (solution_of_tables T) (unit_code_deps Auto u e))
+      id c.
+Proof.
+  intros Hloc Hfrag Hewf Hkg Hleast.
+  exact (unit_codes_checked_closed is_local u e T Hloc Hfrag Hewf Hkg
+           (least_either_checks is_local u e T Hloc Hleast)).
+Qed.
+
+(* The fragment without the check gives the fragment with it, for the code
+   that is used and some result of which has no source, of a least
+   solution with the fix of local fields or without. *)
+Lemma unit_checked_either_closed (is_local : field -> bool) (u : unit_interface)
+    (e : expr) (T : tables) (cc : node -> bool)
+    (unboxed : list (node * unboxed_fields)) :
+  is_local_slots_only is_local ->
+  in_flow_fragment e = true ->
+  exn_handlers_well_formed e = true ->
+  keys_and_groups_ok e = true ->
+  closed is_local (graph_of_facts (traverse_unit Auto u e))
+    (solution_of_tables T)
+  ∧ FlambdaReaperCallingConventionsSpec.check_apply_widgets
+      (traverse_unit Auto u e) T
+    = true
+  ∧ FlambdaReaperWrapperSpec.check_known_witnesses (traverse_unit Auto u e) T
+      (unit_code_deps Auto u e)
+    = true ->
   calls_unchecked_expr (traverse_unit Auto u e) (solution_of_tables T) cc
     (unit_code_deps Auto u e) (static_names code_ids_bound e)
     (bound_code_metadata e) unboxed
@@ -1735,7 +1774,8 @@ Proof.
     as [Hcodes _].
   refine (proj1 (unchecked_checked F S cc cds ids codes unboxed nr) e [] []
             Hun _).
-  refine (unit_codes_checked is_local u e T Hloc Hfrag Hewf Hkg Hleast _).
+  refine (unit_codes_checked_closed is_local u e T Hloc Hfrag Hewf Hkg
+            Hleast _).
   intros id c Hin ap Hap id' Hcall.
   destruct (unchecked_code_body F S cc cds ids codes unboxed nr id c
               (Hcodes id c Hin))
@@ -1745,6 +1785,35 @@ Proof.
     as (kinds' & C' & Hok).
   exact (call_ok_known F S cc cds ids codes unboxed nr kinds' C' ap id' Hok
            Hcall).
+Qed.
+
+(* The same, of a least solution with the fix of local fields or
+   without. *)
+Lemma unit_checked_either (is_local : field -> bool) (u : unit_interface)
+    (e : expr) (T : tables) (cc : node -> bool)
+    (unboxed : list (node * unboxed_fields)) :
+  is_local_slots_only is_local ->
+  in_flow_fragment e = true ->
+  exn_handlers_well_formed e = true ->
+  keys_and_groups_ok e = true ->
+  least_solution is_local (traverse_unit Auto u e) T
+  ∨ least_solution_local is_local (traverse_unit Auto u e) T ->
+  calls_unchecked_expr (traverse_unit Auto u e) (solution_of_tables T) cc
+    (unit_code_deps Auto u e) (static_names code_ids_bound e)
+    (bound_code_metadata e) unboxed
+    (used_never_returns (solution_of_tables T) (unit_code_deps Auto u e))
+    [] [] e
+  = true ->
+  FlambdaReaperUnboxingRefinesCallsSpec.calls_expr (traverse_unit Auto u e)
+    (solution_of_tables T) cc (unit_code_deps Auto u e)
+    (static_names code_ids_bound e) (bound_code_metadata e) unboxed
+    (used_never_returns (solution_of_tables T) (unit_code_deps Auto u e))
+    [] [] e
+  = true.
+Proof.
+  intros Hloc Hfrag Hewf Hkg Hleast.
+  exact (unit_checked_either_closed is_local u e T _ _ Hloc Hfrag Hewf Hkg
+           (least_either_checks is_local u e T Hloc Hleast)).
 Qed.
 
 Lemma unit_checked (is_local : field -> bool) (u : unit_interface)
@@ -1774,7 +1843,7 @@ Proof.
 Qed.
 
 (* The same of the closures fragment. *)
-Lemma unit_repr_checked (is_local : field -> bool) (u : unit_interface)
+Lemma unit_repr_checked_closed (is_local : field -> bool) (u : unit_interface)
     (e : expr) (T : tables) (cc : node -> bool)
     (unboxed : list (node * unboxed_fields))
     (changed : list (node * closure_repr)) :
@@ -1782,8 +1851,14 @@ Lemma unit_repr_checked (is_local : field -> bool) (u : unit_interface)
   in_flow_fragment e = true ->
   exn_handlers_well_formed e = true ->
   keys_and_groups_ok e = true ->
-  least_solution is_local (traverse_unit Auto u e) T
-  ∨ least_solution_local is_local (traverse_unit Auto u e) T ->
+  closed is_local (graph_of_facts (traverse_unit Auto u e))
+    (solution_of_tables T)
+  ∧ FlambdaReaperCallingConventionsSpec.check_apply_widgets
+      (traverse_unit Auto u e) T
+    = true
+  ∧ FlambdaReaperWrapperSpec.check_known_witnesses (traverse_unit Auto u e) T
+      (unit_code_deps Auto u e)
+    = true ->
   repr_unchecked_expr (traverse_unit Auto u e) (solution_of_tables T) cc
     (unit_code_deps Auto u e) (static_names code_ids_bound e)
     (bound_code_metadata e) unboxed changed (bound_code_my_closures e)
@@ -1810,7 +1885,8 @@ Proof.
     as [Hcodes _].
   refine (proj1 (repr_unchecked_checked F S cc cds ids codes unboxed changed
                    mcs nr) e [] [] Hun _).
-  refine (unit_codes_checked is_local u e T Hloc Hfrag Hewf Hkg Hleast _).
+  refine (unit_codes_checked_closed is_local u e T Hloc Hfrag Hewf Hkg
+            Hleast _).
   intros id c Hin ap Hap id' Hcall.
   destruct (repr_unchecked_code_body F S cc cds ids codes unboxed changed mcs
               nr id c (Hcodes id c Hin))
@@ -1820,6 +1896,36 @@ Proof.
     as (C' & Hok).
   exact (repr_call_known F S cc cds ids codes unboxed changed mcs nr C' ap id'
            Hok Hcall).
+Qed.
+
+(* The same, of a least solution with the fix of local fields or
+   without. *)
+Lemma unit_repr_checked (is_local : field -> bool) (u : unit_interface)
+    (e : expr) (T : tables) (cc : node -> bool)
+    (unboxed : list (node * unboxed_fields))
+    (changed : list (node * closure_repr)) :
+  is_local_slots_only is_local ->
+  in_flow_fragment e = true ->
+  exn_handlers_well_formed e = true ->
+  keys_and_groups_ok e = true ->
+  least_solution is_local (traverse_unit Auto u e) T
+  ∨ least_solution_local is_local (traverse_unit Auto u e) T ->
+  repr_unchecked_expr (traverse_unit Auto u e) (solution_of_tables T) cc
+    (unit_code_deps Auto u e) (static_names code_ids_bound e)
+    (bound_code_metadata e) unboxed changed (bound_code_my_closures e)
+    (used_never_returns (solution_of_tables T) (unit_code_deps Auto u e))
+    [] [] e
+  = true ->
+  RCS.repr_expr (traverse_unit Auto u e) (solution_of_tables T) cc
+    (unit_code_deps Auto u e) (static_names code_ids_bound e)
+    (bound_code_metadata e) unboxed changed (bound_code_my_closures e)
+    (used_never_returns (solution_of_tables T) (unit_code_deps Auto u e))
+    [] [] e
+  = true.
+Proof.
+  intros Hloc Hfrag Hewf Hkg Hleast.
+  exact (unit_repr_checked_closed is_local u e T _ _ _ Hloc Hfrag Hewf Hkg
+           (least_either_checks is_local u e T Hloc Hleast)).
 Qed.
 
 (* [exn_handlers_well_formed] of [well_formed_unit]. *)
@@ -1892,6 +1998,43 @@ Qed.
 
 (* [repr_unboxing_unchecked] gives [repr_unboxing_nr] for the code of
    [used_never_returns]. *)
+Lemma repr_unboxing_checked_closed (is_local : field -> bool)
+    (u : unit_interface)
+    (e : expr) (T : tables) (cannot_change : list node)
+    (dominated : list (node * node)) (to_unbox tcr : list node) :
+  is_local_slots_only is_local ->
+  in_flow_fragment e = true ->
+  exn_handlers_well_formed e = true ->
+  keys_and_groups_ok e = true ->
+  closed is_local (graph_of_facts (traverse_unit Auto u e))
+    (solution_of_tables T)
+  ∧ FlambdaReaperCallingConventionsSpec.check_apply_widgets
+      (traverse_unit Auto u e) T
+    = true
+  ∧ FlambdaReaperWrapperSpec.check_known_witnesses (traverse_unit Auto u e) T
+      (unit_code_deps Auto u e)
+    = true ->
+  repr_unboxing_unchecked
+    (used_never_returns (solution_of_tables T) (unit_code_deps Auto u e))
+    is_local (traverse_unit Auto u e) T cannot_change
+    (unit_code_deps Auto u e) dominated to_unbox tcr e
+  = true ->
+  RCS.repr_unboxing_nr
+    (used_never_returns (solution_of_tables T) (unit_code_deps Auto u e))
+    is_local (traverse_unit Auto u e) T cannot_change
+    (unit_code_deps Auto u e) dominated to_unbox tcr e
+  = true.
+Proof.
+  intros Hloc Hfrag Hewf Hkg Hleast Hcalls.
+  unfold repr_unboxing_unchecked in Hcalls. unfold RCS.repr_unboxing_nr.
+  apply andb_true_iff in Hcalls as [Hcalls Huses].
+  rewrite Huses, andb_true_r.
+  exact (unit_repr_checked_closed is_local u e T _ _ _ Hloc Hfrag Hewf Hkg
+           Hleast Hcalls).
+Qed.
+
+(* The same, of a least solution with the fix of local fields or
+   without. *)
 Lemma repr_unboxing_checked (is_local : field -> bool) (u : unit_interface)
     (e : expr) (T : tables) (cannot_change : list node)
     (dominated : list (node * node)) (to_unbox tcr : list node) :
@@ -1912,12 +2055,9 @@ Lemma repr_unboxing_checked (is_local : field -> bool) (u : unit_interface)
     (unit_code_deps Auto u e) dominated to_unbox tcr e
   = true.
 Proof.
-  intros Hloc Hfrag Hewf Hkg Hleast Hcalls.
-  unfold repr_unboxing_unchecked in Hcalls. unfold RCS.repr_unboxing_nr.
-  apply andb_true_iff in Hcalls as [Hcalls Huses].
-  rewrite Huses, andb_true_r.
-  exact (unit_repr_checked is_local u e T _ _ _ Hloc Hfrag Hewf Hkg Hleast
-           Hcalls).
+  intros Hloc Hfrag Hewf Hkg Hleast.
+  exact (repr_unboxing_checked_closed is_local u e T _ _ _ _ Hloc Hfrag Hewf Hkg
+           (least_either_checks is_local u e T Hloc Hleast)).
 Qed.
 
 Theorem repr_never_returns_derived_observably :

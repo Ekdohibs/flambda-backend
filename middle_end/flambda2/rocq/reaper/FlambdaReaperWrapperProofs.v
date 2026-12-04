@@ -60,7 +60,7 @@ Proof.
 Qed.
 
 (* ======================================================================== *)
-(* What the least solution carries along aliases                            *)
+(* What the solution carries along aliases                                  *)
 (* ======================================================================== *)
 
 Section Least.
@@ -68,10 +68,14 @@ Section Least.
 Variable is_local : field -> bool.
 Variable F : facts.
 Variable T : tables.
-Hypothesis Hleast : least_solution is_local F T.
 
 Abbreviation G := (graph_of_facts F).
 Abbreviation S := (solution_of_tables T).
+
+(* What the derivations of a least solution give. *)
+Section Derivations.
+
+Hypothesis Hleast : least_solution is_local F T.
 
 Lemma closedS : closed is_local G S.
 Proof. exact (FlambdaReaperLeastProofs.least_closed is_local F T Hleast). Qed.
@@ -131,45 +135,6 @@ Proof.
     apply (IHD1 from source eq_refl). exact (holdsS _ D1).
 Qed.
 
-Lemma any_usage_back (x y : node) :
-  path x y -> s_any_usage S y = true -> s_any_usage S x = true.
-Proof.
-  intros H. induction H as [ | x y' z Ha _ IH]; intros Hu; [ exact Hu | ].
-  exact (any_usage_alias _ _ _ closedS y' x (IH Hu) Ha).
-Qed.
-
-Lemma any_source_fwd (x y : node) :
-  path x y -> s_any_source S x = true -> s_any_source S y = true.
-Proof.
-  intros H. induction H as [ | x y' z Ha _ IH]; intros Hs; [ exact Hs | ].
-  exact (IH (any_source_alias _ _ _ closedS x y' Ha Hs)).
-Qed.
-
-Lemma sources_fwd (x y s : node) :
-  path x y -> s_sources S x s = true ->
-  s_any_source S y = true ∨ s_sources S y s = true.
-Proof.
-  intros H. induction H as [ | x y' z Ha Hp IH]; intros Hs;
-    [ right; exact Hs | ].
-  destruct (s_any_source S y') eqn:Ey'.
-  - left. exact (any_source_fwd _ _ Hp Ey').
-  - apply IH. exact (sources_alias _ _ _ closedS x y' s Hs
-                       (no_stale_sources _ _ Hs) Ha Ey').
-Qed.
-
-Lemma usages_back (x y u : node) :
-  path x y -> s_usages S y u = true ->
-  s_any_usage S x = true ∨ s_usages S x u = true.
-Proof.
-  intros H. induction H as [ | x y' z Ha _ IH]; intros Hu;
-    [ right; exact Hu | ].
-  destruct (IH Hu) as [Hy' | Hy'].
-  - left. exact (any_usage_alias _ _ _ closedS y' x Hy' Ha).
-  - destruct (s_any_usage S x) eqn:Ex; [ left; reflexivity | right ].
-    exact (usages_alias _ _ _ closedS y' x u Hy' (no_stale_usages _ _ Hy')
-             Ha Ex).
-Qed.
-
 (* A use of a node ends, by aliases, in any usage, a read with a used
    result, or a node given an argument with a source. *)
 Lemma has_usage_end (x : node) :
@@ -219,6 +184,103 @@ Proof.
     exact (sources_parameter _ _ _ closedS to_ relation base H Hany).
 Qed.
 
+End Derivations.
+
+(* What the proofs below read of the solution: that it is closed, and
+   three facts of its derivations, which hold of a least solution
+   ([wrapper_facts_of_least]) and of the tables of the schedule
+   (FlambdaReaperWrapperScheduleProofs.v). *)
+Definition wrapper_facts : Prop :=
+  closed is_local G S
+  ∧ (∀ n s : node, s_sources S n s = true -> path s n)
+  ∧ (∀ x : node,
+       s_has_usage S x = true ->
+       ∃ y, path x y
+            ∧ (s_any_usage S y = true
+               ∨ (∃ v f, g_accessor G v f y ∧ s_has_usage S v = true)
+               ∨ (∃ from r,
+                    g_argument G from r y ∧ s_has_source S from = true)))
+  ∧ (∀ x : node,
+       s_has_source S x = true -> s_any_source S x = false ->
+       ∃ s, s_sources S x s = true ∧ s_has_source S s = true).
+
+Lemma wrapper_facts_of_least :
+  least_solution is_local F T -> wrapper_facts.
+Proof.
+  intros Hleast. split; [ exact (closedS Hleast) | split ].
+  - exact (sources_path Hleast).
+  - split; [ exact (has_usage_end Hleast) | ].
+    exact (has_source_sources Hleast).
+Qed.
+
+Hypothesis Hwf : wrapper_facts.
+
+Lemma closedS_wf : closed is_local G S.
+Proof. exact (proj1 Hwf). Qed.
+
+Lemma sources_path_wf (n s : node) : s_sources S n s = true -> path s n.
+Proof. exact (proj1 (proj2 Hwf) n s). Qed.
+
+Lemma any_usage_back_wf (x y : node) :
+  path x y -> s_any_usage S y = true -> s_any_usage S x = true.
+Proof.
+  intros H. induction H as [ | x y' z Ha _ IH]; intros Hu; [ exact Hu | ].
+  exact (any_usage_alias _ _ _ closedS_wf y' x (IH Hu) Ha).
+Qed.
+
+Lemma any_source_fwd_wf (x y : node) :
+  path x y -> s_any_source S x = true -> s_any_source S y = true.
+Proof.
+  intros H. induction H as [ | x y' z Ha _ IH]; intros Hs; [ exact Hs | ].
+  exact (IH (any_source_alias _ _ _ closedS_wf x y' Ha Hs)).
+Qed.
+
+(* The guard of [sources_alias] is read as a case: where [x] has any
+   source, so has [y'], by [any_source_alias]. *)
+Lemma sources_fwd_wf (x y s : node) :
+  path x y -> s_sources S x s = true ->
+  s_any_source S y = true ∨ s_sources S y s = true.
+Proof.
+  intros H. induction H as [ | x y' z Ha Hp IH]; intros Hs;
+    [ right; exact Hs | ].
+  destruct (s_any_source S y') eqn:Ey'.
+  - left. exact (any_source_fwd_wf _ _ Hp Ey').
+  - destruct (s_any_source S x) eqn:Ex.
+    + rewrite (any_source_alias _ _ _ closedS_wf x y' Ha Ex) in Ey'.
+      discriminate Ey'.
+    + apply IH. exact (sources_alias _ _ _ closedS_wf x y' s Hs Ex Ha Ey').
+Qed.
+
+(* The guard of [usages_alias] is read as a case: where [y'] has any
+   usage, so has [x], by [any_usage_alias]. *)
+Lemma usages_back_wf (x y u : node) :
+  path x y -> s_usages S y u = true ->
+  s_any_usage S x = true ∨ s_usages S x u = true.
+Proof.
+  intros H. induction H as [ | x y' z Ha _ IH]; intros Hu;
+    [ right; exact Hu | ].
+  destruct (IH Hu) as [Hy' | Hy'].
+  - left. exact (any_usage_alias _ _ _ closedS_wf y' x Hy' Ha).
+  - destruct (s_any_usage S y') eqn:Ey'.
+    + left. exact (any_usage_alias _ _ _ closedS_wf y' x Ey' Ha).
+    + destruct (s_any_usage S x) eqn:Ex; [ left; reflexivity | right ].
+      exact (usages_alias _ _ _ closedS_wf y' x u Hy' Ey' Ha Ex).
+Qed.
+
+(* The two facts of the derivations, of [wrapper_facts]. *)
+Lemma has_usage_end_wf (x : node) :
+  s_has_usage S x = true ->
+  ∃ y, path x y
+       ∧ (s_any_usage S y = true
+          ∨ (∃ v f, g_accessor G v f y ∧ s_has_usage S v = true)
+          ∨ (∃ from r, g_argument G from r y ∧ s_has_source S from = true)).
+Proof. exact (proj1 (proj2 (proj2 Hwf)) x). Qed.
+
+Lemma has_source_sources_wf (x : node) :
+  s_has_source S x = true -> s_any_source S x = false ->
+  ∃ s, s_sources S x s = true ∧ s_has_source S s = true.
+Proof. exact (proj2 (proj2 (proj2 Hwf)) x). Qed.
+
 (* ======================================================================== *)
 (* A result and the parameter it is given to                                *)
 (* ======================================================================== *)
@@ -261,7 +323,7 @@ Qed.
 
 (* [r] given to [x]: an [x] with a use takes from [r] the allocation to
    unbox that dominates [r], and no other. *)
-Lemma flow_kept (x r a : node) :
+Lemma flow_kept_wf (x r a : node) :
   check_argument_reads F = true ->
   s_alias S x r = true -> mem_pair a r dominated = true ->
   mem_node a to_unbox = true -> s_has_usage S x = true ->
@@ -276,12 +338,12 @@ Proof.
     discriminate. }
   apply dom_iff in Hr. destruct Hr as (Hsra & Hhsa & _).
   pose proof (path_snoc _ _ _
-                (sources_path _ _ Hsra) Hxr) as Hpax.
-  destruct (has_usage_end x Hx) as (y & Hpxy & Hend).
+                (sources_path_wf _ _ Hsra) Hxr) as Hpax.
+  destruct (has_usage_end_wf x Hx) as (y & Hpxy & Hend).
   pose proof (path_trans _ _ _ Hpax Hpxy) as Hpay.
   assert (Hauy : s_any_usage S y = false).
   { destruct (s_any_usage S y) eqn:E; [ | reflexivity ].
-    rewrite (any_usage_back _ _ Hpay E) in Hau. discriminate. }
+    rewrite (any_usage_back_wf _ _ Hpay E) in Hau. discriminate. }
   assert (Hread : ∃ v f, g_accessor G v f y ∧ s_has_usage S v = true).
   { destruct Hend as [Hy | [Hy | (from & r' & Harg & _)]];
       [ rewrite Hy in Hauy; discriminate | exact Hy | ].
@@ -290,13 +352,13 @@ Proof.
     apply existsb_exists in Hargs as ([[v f] y'] & Hin & Ht).
     apply andb_true_iff in Ht as [Hy' Hv]. apply node_eqb_eq in Hy'.
     subst y'. exists v, f. split; [ exact Hin | ].
-    apply (has_usage_any _ _ _ closedS).
-    apply (any_usage_input _ _ _ closedS).
+    apply (has_usage_any _ _ _ closedS_wf).
+    apply (any_usage_input _ _ _ closedS_wf).
     apply mem_node_In. exact Hv. }
   destruct Hread as (v & f & Hacc & Hv).
-  pose proof (usages_accessor _ _ _ closedS v f y Hacc Hauy)
+  pose proof (usages_accessor _ _ _ closedS_wf v f y Hacc Hauy)
     as Huy.
-  destruct (usages_back _ _ _ Hpay Huy) as [H | Huay];
+  destruct (usages_back_wf _ _ _ Hpay Huy) as [H | Huay];
     [ rewrite H in Hau; discriminate | ].
   assert (Hasy : s_any_source S y = false).
   { destruct (s_any_source S y) eqn:E; [ | reflexivity ].
@@ -305,19 +367,19 @@ Proof.
     discriminate. }
   assert (Hasx : s_any_source S x = false).
   { destruct (s_any_source S x) eqn:E; [ | reflexivity ].
-    rewrite (any_source_fwd _ _ Hpxy E) in Hasy. discriminate. }
+    rewrite (any_source_fwd_wf _ _ Hpxy E) in Hasy. discriminate. }
   assert (Hother : ∀ b, s_sources S x b = true -> s_has_source S b = true ->
                         b = a).
   { intros b Hb Hhb. destruct (node_eq_dec b a) as [-> | Hne];
       [ reflexivity | exfalso ].
-    destruct (sources_fwd _ _ _ Hpxy Hb) as [H | Hyb];
+    destruct (sources_fwd_wf _ _ _ Hpxy Hb) as [H | Hyb];
       [ rewrite H in Hasy; discriminate | ].
     rewrite (cu0_other_source_read _ _ _ Hfix a y b f v Huay Hyb Hhb Hne
                Hacc Hv)
       in Hcu0.
     discriminate. }
   apply dom_iff. split; [ | split; [ exact Hhsa | ] ].
-  - destruct (sources_fwd _ _ _ (path_one _ _ Hxr) Hsra)
+  - destruct (sources_fwd_wf _ _ _ (path_one _ _ Hxr) Hsra)
       as [H | H]; [ rewrite H in Hasx; discriminate | exact H ].
   - intros [H | (b & c & Hb & Hhb & Hc & Hhc & Hne)];
       [ rewrite H in Hasx; discriminate | ].
@@ -326,7 +388,7 @@ Qed.
 
 (* [r] given to [x]: an [r] with a source is dominated by what dominates
    [x]. *)
-Lemma flow_unboxed (x r a : node) :
+Lemma flow_unboxed_wf (x r a : node) :
   s_alias S x r = true -> mem_pair a x dominated = true ->
   s_has_source S r = true -> mem_pair a r dominated = true.
 Proof.
@@ -336,19 +398,19 @@ Proof.
     exfalso. apply Hnm. left. exact E. }
   assert (Hasr : s_any_source S r = false).
   { destruct (s_any_source S r) eqn:E; [ | reflexivity ].
-    rewrite (any_source_alias _ _ _ closedS r x Hxr E)
+    rewrite (any_source_alias _ _ _ closedS_wf r x Hxr E)
       in Hasx.
     discriminate. }
   assert (Hto : ∀ s, s_sources S r s = true -> s_sources S x s = true).
   { intros s Hs.
-    exact (sources_alias _ _ _ closedS r x s Hs Hasr Hxr
+    exact (sources_alias _ _ _ closedS_wf r x s Hs Hasr Hxr
              Hasx). }
   assert (Hone : ∀ s, s_sources S x s = true -> s_has_source S s = true ->
                       s = a).
   { intros s Hs Hhs. destruct (node_eq_dec s a) as [-> | Hne];
       [ reflexivity | ].
     exfalso. apply Hnm. right. exists s, a. repeat split; assumption. }
-  destruct (has_source_sources r Hr Hasr) as (s & Hs & Hhs).
+  destruct (has_source_sources_wf r Hr Hasr) as (s & Hs & Hhs).
   pose proof (Hone s (Hto s Hs) Hhs) as ->.
   apply dom_iff. split; [ exact Hs | split; [ exact Hhsa | ] ].
   intros [H | (b & c & Hb & Hhb & Hc & Hhc & Hne)];
@@ -360,7 +422,7 @@ Qed.
 (* [r] given to [x], held by a witness of code that cannot change its
    calling convention: an [x] dominated by an allocation to unbox takes
    no such [r] with a source. *)
-Lemma flow_cannot_change (x r a w codeid : node) (f : field) :
+Lemma flow_cannot_change_wf (x r a w codeid : node) (f : field) :
   s_alias S x r = true -> mem_pair a x dominated = true ->
   mem_node a to_unbox = true -> s_has_source S r = true ->
   (w, f, r) ∈ f_constructor F -> is_return_of_call f = true ->
@@ -368,7 +430,7 @@ Lemma flow_cannot_change (x r a w codeid : node) (f : field) :
   mem_node codeid cannot_change = false.
 Proof.
   intros Hxr Hx Ha Hr Hw Hf Hcid.
-  pose proof (flow_unboxed x r a Hxr Hx Hr) as Hra.
+  pose proof (flow_unboxed_wf x r a Hxr Hx Hr) as Hra.
   apply dom_iff in Hra. destruct Hra as (Hsra & Hhsa & _).
   destruct unboxed_rules as (crr0 & crr1 & crr & cu0 & cu & Huc & _ & Hto).
   destruct (mem_node codeid cannot_change) eqn:Ec; [ | reflexivity ].
@@ -380,20 +442,20 @@ Proof.
 Qed.
 
 End Least.
-
 Theorem result_flow : result_flow_statement.
 Proof.
   intros is_local F T cannot_change max_unbox_size lambda_lifting dominated
     to_unbox x r _ Hleast Hdom Hunbox Hargs Hxr.
+  pose proof (wrapper_facts_of_least is_local F T Hleast) as Hwf.
   split; [ | split ].
   - intros a Hr Ha Hx.
-    exact (flow_kept is_local F T Hleast cannot_change max_unbox_size
+    exact (flow_kept_wf is_local F T Hwf cannot_change max_unbox_size
              lambda_lifting dominated to_unbox Hdom Hunbox x r a Hargs Hxr Hr
              Ha Hx).
   - intros a Hx Hr.
-    exact (flow_unboxed is_local F T Hleast dominated Hdom x r a Hxr Hx Hr).
+    exact (flow_unboxed_wf is_local F T Hwf dominated Hdom x r a Hxr Hx Hr).
   - intros a w codeid f Hx Ha Hr Hw Hf Hcid.
-    exact (flow_cannot_change is_local F T Hleast cannot_change
+    exact (flow_cannot_change_wf is_local F T Hwf cannot_change
              max_unbox_size lambda_lifting dominated to_unbox Hdom Hunbox x r a
              w codeid f Hxr Hx Ha Hr Hw Hf Hcid).
 Qed.
@@ -1219,7 +1281,7 @@ Abbreviation cds := (unit_code_deps flag u e0).
 Abbreviation unboxed := (unit_unboxed F T dominated to_unbox e0).
 
 Hypothesis Hloc : is_local_slots_only is_local.
-Hypothesis Hleast : least_solution is_local F T.
+Hypothesis Hwf : wrapper_facts is_local F T.
 Hypothesis Hcc : check_cc_closed F T cannot_change = true.
 Hypothesis Hdom : check_dominated T dominated = true.
 Hypothesis Hunbox :
@@ -1246,14 +1308,14 @@ Abbreviation code_edges :=
 
 Hypothesis Hcode_edges : ∀ id c, (id, c) ∈ unit_codes e0 -> code_edges id c.
 
-Lemma closedU : closed is_local G S.
-Proof. exact (closedS is_local F T Hleast). Qed.
+Lemma closedU_wf : closed is_local G S.
+Proof. exact (closedS_wf is_local F T Hwf). Qed.
 
-Lemma has_usage_back (x y : node) :
+Lemma has_usage_back_wf (x y : node) :
   path T x y -> s_has_usage S y = true -> s_has_usage S x = true.
 Proof.
   intros H. induction H as [ | x y' z Ha _ IH]; intros Hu; [ exact Hu | ].
-  exact (has_usage_alias _ _ _ closedU y' x (IH Hu) Ha).
+  exact (has_usage_alias _ _ _ closedU_wf y' x (IH Hu) Ha).
 Qed.
 
 Lemma to_unbox_any_usage (a : node) :
@@ -1301,7 +1363,7 @@ Qed.
 (* A result given to a node read off a witness that a call witness of
    known arity reaches: an alias, if the node has no source, or the
    result no usage. *)
-Lemma link (x w s r : node) (f : field) :
+Lemma link_wf (x w s r : node) (f : field) :
   is_local f = false -> path T s w -> g_accessor G x f w ->
   g_constructor G s f r ->
   (s_any_source S x = false -> s_alias S x r = true)
@@ -1311,29 +1373,29 @@ Proof.
   - intros Hasx.
     assert (Hasw : s_any_source S w = false).
     { destruct (s_any_source S w) eqn:E; [ | reflexivity ].
-      rewrite (any_source_accessor _ _ _ closedU w f x E Hx Hf) in Hasx.
+      rewrite (any_source_accessor _ _ _ closedU_wf w f x E Hx Hf) in Hasx.
       discriminate. }
     assert (Hass : s_any_source S s = false).
     { destruct (s_any_source S s) eqn:E; [ | reflexivity ].
-      rewrite (any_source_fwd is_local F T Hleast s w Hp E) in Hasw.
+      rewrite (any_source_fwd_wf is_local F T Hwf s w Hp E) in Hasw.
       discriminate. }
-    pose proof (sources_constructor _ _ _ closedU r f s Hr Hass) as Hss.
-    destruct (sources_fwd is_local F T Hleast s w s Hp Hss) as [H | Hws];
+    pose proof (sources_constructor _ _ _ closedU_wf r f s Hr Hass) as Hss.
+    destruct (sources_fwd_wf is_local F T Hwf s w s Hp Hss) as [H | Hws];
       [ rewrite H in Hasw; discriminate | ].
-    exact (alias_accessor_source _ _ _ closedU w s f x r Hx Hws Hasw Hr).
+    exact (alias_accessor_source _ _ _ closedU_wf w s f x r Hx Hws Hasw Hr).
   - intros Haur.
     assert (Haus : s_any_usage S s = false).
     { destruct (s_any_usage S s) eqn:E; [ | reflexivity ].
-      rewrite (any_usage_constructor _ _ _ closedU s f r E Hr Hf) in Haur.
+      rewrite (any_usage_constructor _ _ _ closedU_wf s f r E Hr Hf) in Haur.
       discriminate. }
     assert (Hauw : s_any_usage S w = false).
     { destruct (s_any_usage S w) eqn:E; [ | reflexivity ].
-      rewrite (any_usage_back is_local F T Hleast s w Hp E) in Haus.
+      rewrite (any_usage_back_wf is_local F T Hwf s w Hp E) in Haus.
       discriminate. }
-    pose proof (usages_accessor _ _ _ closedU x f w Hx Hauw) as Hww.
-    destruct (usages_back is_local F T Hleast s w w Hp Hww) as [H | Hsw];
+    pose proof (usages_accessor _ _ _ closedU_wf x f w Hx Hauw) as Hww.
+    destruct (usages_back_wf is_local F T Hwf s w w Hp Hww) as [H | Hsw];
       [ rewrite H in Haus; discriminate | ].
-    exact (alias_constructor_usage _ _ _ closedU s w f x r Hr Hsw Haus Hx).
+    exact (alias_constructor_usage _ _ _ closedU_wf s w f x r Hr Hsw Haus Hx).
 Qed.
 
 Definition dom_unbox (n : node) : Prop :=
@@ -1378,7 +1440,7 @@ Definition call_ok_indirect (ads : list decision) (ap : apply_expr) : Prop :=
     = false
     ∧ ∃ a, (a, unknown, node_of_simple (ap_callee ap)) ∈ f_accessor F.
 
-Lemma apply_decision_facts (ds : finite_map (list decision))
+Lemma apply_decision_facts_wf (ds : finite_map (list decision))
     (ce : finite_map (list node)) (k : continuation) (ns : list node)
     (i : nat) (kind : flambda_kind) (x : node) :
   agree ds ce -> lookup k ce = Some ns -> nth_error ns i = Some x ->
@@ -1393,7 +1455,7 @@ Proof.
   - rewrite Hn. unfold apply_decision_at. rewrite nth_error_nil.
     pose proof (Hall x (nth_error_In _ _ Hx)) as Hau.
     split; [ discriminate | split; [ | intros _; right; exact Hau ] ].
-    intros _ _. exact (has_usage_any _ _ _ closedU x Hau).
+    intros _ _. exact (has_usage_any _ _ _ closedU_wf x Hau).
   - rewrite Hd. unfold apply_decision_at.
     destruct (nth_error decs i) as [d | ] eqn:Ed.
     + destruct (Hok i d x Ed Hx) as [Hu Hkeep].
@@ -1424,7 +1486,7 @@ Qed.
 
 (* A direct call: the decisions of its continuation and of its callee are
    the arm only where no result of the callee has a source. *)
-Lemma apply_ok (ctx : option code_id) (ce : finite_map (list node))
+Lemma apply_ok_wf (ctx : option code_id) (ce : finite_map (list node))
     (ds : finite_map (list decision)) (ap : apply_expr) :
   FlambdaReaperFlowProofs.apply_edges G noted (unit_codes e0) ctx ce ap ->
   conts_counted (FlambdaReaperFlowProofs.counts ce) (Apply ap) = true ->
@@ -1449,8 +1511,8 @@ Proof.
   set (f := node_of_simple (ap_callee ap)) in *.
   assert (Hwa : s_alias S w a = true).
   { destruct ctx as [c | ]; cbn in Hcond.
-    - exact (alias_propagate _ _ _ closedU _ _ _ (Hlive c eq_refl) Hcond).
-    - exact (alias_input _ _ _ closedU _ _ Hcond). }
+    - exact (alias_propagate _ _ _ closedU_wf _ _ _ (Hlive c eq_refl) Hcond).
+    - exact (alias_input _ _ _ closedU_wf _ _ Hcond). }
   pose proof Hfd as Hfd0.
   unfold unit_callee_decisions, callee_decisions in Hfd.
   set (kinds := unarize (ap_return_arity ap)) in *.
@@ -1467,7 +1529,7 @@ Proof.
     lia. }
   destruct Hx as [x Hx].
   pose proof (Hres i x Hx) as Hxw.
-  destruct (apply_decision_facts ds ce _ ns i kind x Hagree Hk Hx)
+  destruct (apply_decision_facts_wf ds ce _ ns i kind x Hagree Hk Hx)
     as (Had_unbox & Had_keep & Had_dom).
   set (ad := apply_decision_at _ i kind) in *.
   pose proof (return_not_local is_local (Normal i) Hloc) as Hret_local.
@@ -1480,12 +1542,12 @@ Proof.
     pose proof (dominated_no_any_source a0 x Ha0x) as Hasx.
     assert (Hasw : s_any_source S w = false).
     { destruct (s_any_source S w) eqn:E; [ | reflexivity ].
-      rewrite (any_source_accessor _ _ _ closedU w _ x E Hxw Hret_local)
+      rewrite (any_source_accessor _ _ _ closedU_wf w _ x E Hxw Hret_local)
         in Hasx.
       discriminate. }
     assert (Hasa : s_any_source S a = false).
     { destruct (s_any_source S a) eqn:E; [ | reflexivity ].
-      rewrite (any_source_alias _ _ _ closedU a w Hwa E) in Hasw.
+      rewrite (any_source_alias _ _ _ closedU_wf a w Hwa E) in Hasw.
       discriminate. }
     destruct (callee_result_has_source F T f i) eqn:E;
       [ exfalso | reflexivity ].
@@ -1509,20 +1571,20 @@ Proof.
     apply (mem_pair_In _ _ _) in Hs.
     pose proof (Hsrc1 s Hs) as Has.
     assert (Hhs : s_has_source S s = true).
-    { exact (has_source_constructor _ _ _ closedU r _ s Hhr Hc). }
+    { exact (has_source_constructor _ _ _ closedU_wf r _ s Hhr Hc). }
     destruct (kw_source F T cds Hknown a f s Hread Has Hhs)
       as (id_s & cd_s & Hcd_s & ->).
     destruct (cds_code id_s cd_s Hcd_s) as (Hkw & _ & Hbound).
     destruct Hkw as (_ & Hkw_res & _ & Hkw_id & _).
-    pose proof (path_snoc T _ _ _ (sources_path is_local F T Hleast a _ Has)
+    pose proof (path_snoc T _ _ _ (sources_path_wf is_local F T Hwf a _ Has)
                   Hwa) as Hpath.
-    pose proof (proj1 (link _ _ _ _ _ Hret_local Hpath Hxw Hc) Hasx) as Hxr.
-    pose proof (flow_unboxed is_local F T Hleast dominated Hdom x r a0 Hxr
+    pose proof (proj1 (link_wf _ _ _ _ _ Hret_local Hpath Hxw Hc) Hasx) as Hxr.
+    pose proof (flow_unboxed_wf is_local F T Hwf dominated Hdom x r a0 Hxr
                   (proj2 (mem_pair_In _ _ _) Ha0x) Hhr) as Ha0r.
     pose proof (proj1 (kw_constructor F T cds Hknown id_s cd_s _ r Hcd_s Hc) i
                   eq_refl) as Hnth_r.
     assert (Hcannot : mem_node (Node_code_id id_s) cannot_change = false).
-    { exact (flow_cannot_change is_local F T Hleast cannot_change
+    { exact (flow_cannot_change_wf is_local F T Hwf cannot_change
                max_unbox_size lambda_lifting dominated to_unbox Hdom Hunbox x r
                a0 _ _ _ Hxr (proj2 (mem_pair_In _ _ _) Ha0x) Ha0 Hhr Hc
                eq_refl Hkw_id). }
@@ -1564,8 +1626,8 @@ Proof.
     + destruct (called_none F S ap Hdirect Ecall)
         as [(c0 & Hc0) | [Enone | (ids & Eids & Esing)]].
       * unfold f in Hread. rewrite Hc0 in Hread. cbn [node_of_simple] in Hread.
-        pose proof (any_source_input _ _ _ closedU _ Hconsts) as Hac.
-        rewrite (any_source_accessor _ _ _ closedU _ _ a Hac Hread
+        pose proof (any_source_input _ _ _ closedU_wf _ Hconsts) as Hac.
+        rewrite (any_source_accessor _ _ _ closedU_wf _ _ a Hac Hread
                    (known_not_local is_local Hloc))
           in Hasa.
         discriminate.
@@ -1586,12 +1648,12 @@ Proof.
                                Hc2) eq_refl) as Heq.
           injection Heq as Heq. apply Hne. exact Heq. }
         assert (Hhu_w : s_has_usage S w = true).
-        { pose proof (has_usage_any _ _ _ closedU _
-                        (any_usage_input _ _ _ closedU _ Hcalled_any)) as H.
-          exact (has_usage_accessor _ _ _ closedU _ _ w H Hcalled). }
+        { pose proof (has_usage_any _ _ _ closedU_wf _
+                        (any_usage_input _ _ _ closedU_wf _ Hcalled_any)) as H.
+          exact (has_usage_accessor _ _ _ closedU_wf _ _ w H Hcalled). }
         assert (Hhu_s : s_has_usage S (cd_known_arity_call_witness cd_s)
                         = true)
-          by exact (has_usage_back _ _ Hpath Hhu_w).
+          by exact (has_usage_back_wf _ _ Hpath Hhu_w).
         assert (Hw : cannot_change_witness_calling_convention F T
                        (cd_known_arity_call_witness cd_s) = true).
         { unfold cannot_change_witness_calling_convention.
@@ -1601,13 +1663,13 @@ Proof.
           - left. left. left. left. right.
             assert (Hauw : s_any_usage S w = false).
             { destruct (s_any_usage S w) eqn:E; [ | reflexivity ].
-              rewrite (any_usage_back is_local F T Hleast _ _ Hpath E) in Eau.
+              rewrite (any_usage_back_wf is_local F T Hwf _ _ Hpath E) in Eau.
               discriminate. }
-            pose proof (usages_accessor _ _ _ closedU _ _ w Hcalled Hauw)
+            pose proof (usages_accessor _ _ _ closedU_wf _ _ w Hcalled Hauw)
               as Hww.
-            destruct (usages_back is_local F T Hleast _ _ _ Hpath Hww)
+            destruct (usages_back_wf is_local F T Hwf _ _ _ Hpath Hww)
               as [H | Hsw]; [ rewrite H in Eau; discriminate | ].
-            pose proof (sources_alias _ _ _ closedU a w s2 Has2 Hasa Hwa
+            pose proof (sources_alias _ _ _ closedU_wf a w s2 Has2 Hasa Hwa
                           Hasw) as Hws2.
             unfold witness_other_source. apply existsb_exists.
             exists (cd_known_arity_call_witness cd_s, w).
@@ -1624,8 +1686,8 @@ Proof.
               exists (called, Field_code_id_of_call_witness, w).
               split; [ exact Hcalled | ].
               rewrite field_eqb_refl, node_eqb_refl. cbn [andb].
-              exact (has_usage_any _ _ _ closedU _
-                       (any_usage_input _ _ _ closedU _ Hcalled_any)). }
+              exact (has_usage_any _ _ _ closedU_wf _
+                       (any_usage_input _ _ _ closedU_wf _ Hcalled_any)). }
         rewrite (cc_closed_witness F T cannot_change _ _ Hcc Hkw_id Hhu_s Hw)
           in Hcannot.
         discriminate.
@@ -1658,10 +1720,10 @@ Proof.
     pose proof (to_unbox_any_usage a0 Ha0) as Hau0.
     apply (proj2 (mem_pair_In _ _ _)) in Ha0r as Ha0r'.
     apply (dom_iff T dominated Hdom) in Ha0r'. destruct Ha0r' as (Hsr & _ & _).
-    pose proof (sources_path is_local F T Hleast r a0 Hsr) as Hpa0r.
+    pose proof (sources_path_wf is_local F T Hwf r a0 Hsr) as Hpa0r.
     assert (Haur : s_any_usage S r = false).
     { destruct (s_any_usage S r) eqn:E; [ | reflexivity ].
-      rewrite (any_usage_back is_local F T Hleast _ _ Hpa0r E) in Hau0.
+      rewrite (any_usage_back_wf is_local F T Hwf _ _ Hpa0r E) in Hau0.
       discriminate. }
     destruct (called_some F S ap id1 Ecall) as (ids & Eids & Esing).
     assert (Hid1 : id1 ∈ ids).
@@ -1681,13 +1743,13 @@ Proof.
     rewrite (cds_unique id1 _ _ Hcd' Hcd) in *.
     pose proof (proj2 (widgets_same F T a1 a f Hwidgets Ha1 Hread) _ Hs1)
       as Has.
-    pose proof (path_snoc T _ _ _ (sources_path is_local F T Hleast a _ Has)
+    pose proof (path_snoc T _ _ _ (sources_path_wf is_local F T Hwf a _ Has)
                   Hwa) as Hpath.
     destruct (cds_code id1 cd Hcd) as (Hkw & _ & _).
     destruct Hkw as (_ & Hkw_res & _).
     pose proof (Hkw_res i r Hr) as Hc.
-    pose proof (proj2 (link _ _ _ _ _ Hret_local Hpath Hxw Hc) Haur) as Hxr.
-    pose proof (flow_kept is_local F T Hleast cannot_change max_unbox_size
+    pose proof (proj2 (link_wf _ _ _ _ _ Hret_local Hpath Hxw Hc) Haur) as Hxr.
+    pose proof (flow_kept_wf is_local F T Hwf cannot_change max_unbox_size
                   lambda_lifting dominated to_unbox Hdom Hunbox x r a0 Hargs
                   Hxr (proj2 (mem_pair_In _ _ _) Ha0r) Ha0
                   (Had_keep kk Hadk)) as Ha0x.
@@ -1695,13 +1757,14 @@ Proof.
                                           Ha0)))
       as [H | H].
     + rewrite Hadk in H. discriminate.
-    + rewrite (any_usage_alias _ _ _ closedU x r H Hxr) in Haur. discriminate.
+    + rewrite (any_usage_alias _ _ _ closedU_wf x r H Hxr) in Haur.
+      discriminate.
 Qed.
 
 (* A call of unknown arity with one group of arguments: its callee keeps
    every result, and the parameter of its continuation is unboxed only
    where no result of the callee has a source. *)
-Lemma apply_ok_indirect (ctx : option code_id) (ce : finite_map (list node))
+Lemma apply_ok_indirect_wf (ctx : option code_id) (ce : finite_map (list node))
     (ds : finite_map (list decision)) (ap : apply_expr) :
   FlambdaReaperFlowProofs.apply_edges G noted (unit_codes e0) ctx ce ap ->
   conts_counted (FlambdaReaperFlowProofs.counts ce) (Apply ap) = true ->
@@ -1732,8 +1795,8 @@ Proof.
   set (f := node_of_simple (ap_callee ap)) in *.
   assert (Hwa : s_alias S w a = true).
   { destruct ctx as [c | ]; cbn in Hcond.
-    - exact (alias_propagate _ _ _ closedU _ _ _ (Hlive c eq_refl) Hcond).
-    - exact (alias_input _ _ _ closedU _ _ Hcond). }
+    - exact (alias_propagate _ _ _ closedU_wf _ _ _ (Hlive c eq_refl) Hcond).
+    - exact (alias_input _ _ _ closedU_wf _ _ Hcond). }
   unfold unit_callee_decisions, callee_decisions, apply_change_u in Hfd.
   unfold code_id_actually_called in Hfd. rewrite Hind in Hfd.
   set (kinds := unarize (ap_return_arity ap)) in *.
@@ -1747,7 +1810,7 @@ Proof.
     lia. }
   destruct Hx as [x Hx].
   pose proof (Hres i x Hx) as Hxw.
-  destruct (apply_decision_facts ds ce _ ns i kind0 x Hagree Hk Hx)
+  destruct (apply_decision_facts_wf ds ce _ ns i kind0 x Hagree Hk Hx)
     as (Had_unbox & _ & _).
   set (ad := apply_decision_at _ i kind0) in *.
   pose proof (return_not_local is_local (Normal i) Hloc) as Hret_local.
@@ -1758,12 +1821,12 @@ Proof.
   pose proof (dominated_no_any_source a0 x Ha0x) as Hasx.
   assert (Hasw : s_any_source S w = false).
   { destruct (s_any_source S w) eqn:E; [ | reflexivity ].
-    rewrite (any_source_accessor _ _ _ closedU w _ x E Hxw Hret_local)
+    rewrite (any_source_accessor _ _ _ closedU_wf w _ x E Hxw Hret_local)
       in Hasx.
     discriminate. }
   assert (Hasa : s_any_source S a = false).
   { destruct (s_any_source S a) eqn:E; [ | reflexivity ].
-    rewrite (any_source_alias _ _ _ closedU a w Hwa E) in Hasw.
+    rewrite (any_source_alias _ _ _ closedU_wf a w Hwa E) in Hasw.
     discriminate. }
   destruct (result_has_source_at F T unknown f i) eqn:E;
     [ exfalso | reflexivity ].
@@ -1786,20 +1849,20 @@ Proof.
   apply (mem_pair_In _ _ _) in Hs.
   pose proof (Hsrc1 s Hs) as Has.
   assert (Hhs : s_has_source S s = true).
-  { exact (has_source_constructor _ _ _ closedU r _ s Hhr Hc). }
-  pose proof (path_snoc T _ _ _ (sources_path is_local F T Hleast a _ Has)
+  { exact (has_source_constructor _ _ _ closedU_wf r _ s Hhr Hc). }
+  pose proof (path_snoc T _ _ _ (sources_path_wf is_local F T Hwf a _ Has)
                 Hwa) as Hpath.
-  pose proof (proj1 (link _ _ _ _ _ Hret_local Hpath Hxw Hc) Hasx) as Hxr.
+  pose proof (proj1 (link_wf _ _ _ _ _ Hret_local Hpath Hxw Hc) Hasx) as Hxr.
   destruct (unknown_source F T a f s Hux Hread Has Hhs)
     as [(b & Hb) (codeid & Hcid)].
   assert (Hhu_w : s_has_usage S w = true).
-  { pose proof (has_usage_any _ _ _ closedU _
-                  (any_usage_input _ _ _ closedU _ Hcalled_any)) as H.
-    exact (has_usage_accessor _ _ _ closedU _ _ w H Hcalled). }
-  pose proof (has_usage_back _ _ Hpath Hhu_w) as Hhu_s.
+  { pose proof (has_usage_any _ _ _ closedU_wf _
+                  (any_usage_input _ _ _ closedU_wf _ Hcalled_any)) as H.
+    exact (has_usage_accessor _ _ _ closedU_wf _ _ w H Hcalled). }
+  pose proof (has_usage_back_wf _ _ Hpath Hhu_w) as Hhu_s.
   pose proof (cc_closed_unknown F T cannot_change b s codeid Hcc Hb Hhu_s
                 Hcid) as Hin_cc.
-  rewrite (flow_cannot_change is_local F T Hleast cannot_change
+  rewrite (flow_cannot_change_wf is_local F T Hwf cannot_change
              max_unbox_size lambda_lifting dominated to_unbox Hdom Hunbox x r
              a0 _ _ _ Hxr (proj2 (mem_pair_In _ _ _) Ha0x) Ha0 Hhr Hc
              eq_refl Hcid)
@@ -1976,7 +2039,7 @@ Abbreviation handler_calls :=
 
 (* Every call that the rebuild makes, in the unit and in code, is
    [call_ok]. *)
-Lemma calls_ok :
+Lemma calls_ok_wf :
   (∀ e : expr, ∀ ctx ce ds,
      edges ctx ce e ->
      conts_counted (FlambdaReaperFlowProofs.counts ce) e = true ->
@@ -2049,8 +2112,8 @@ Proof.
              (Hch _ Hkh') (Hkh _ Hkh') Hl Ha' ads ap Hin).
   - intros ap ctx ce ds He Hc _ Hl Ha ads ap' Hin.
     cbn [rebuilt_calls] in Hin. destruct Hin as [[= <- <-] | []].
-    exact (conj (apply_ok ctx ce ds ap He Hc Hl Ha)
-             (apply_ok_indirect ctx ce ds ap He Hc Hl Ha)).
+    exact (conj (apply_ok_wf ctx ce ds ap He Hc Hl Ha)
+             (apply_ok_indirect_wf ctx ce ds ap He Hc Hl Ha)).
   - intros ac ctx ce ds _ _ _ _ _ ads ap [].
   - intros scrutinee arms ctx ce ds _ _ _ _ _ ads ap [].
   - intros ctx ce ds _ _ _ _ _ ads ap [].
@@ -2117,7 +2180,7 @@ Qed.
    field of its arity, of whose result of rank [i] no source of the node
    read off its callee has a source: it never returns
    ([never_returns_of_call]). *)
-Lemma one_group_never_returns (ep : closure_entry_point) (f a : node)
+Lemma one_group_never_returns_wf (ep : closure_entry_point) (f a : node)
     (n nres i : nat) :
   (a, Field_call_witness ep, f) ∈ f_accessor F ->
   result_has_source_at F T (Field_call_witness ep) f i = false ->
@@ -2129,7 +2192,7 @@ Proof.
   pose proof (witness_not_local ep) as Hnl.
   cbn [never_returns_of_call]. unfold get_direct_sources.
   destruct (s_any_source S f) eqn:Ef.
-  { rewrite (any_source_accessor _ _ _ closedU f _ a Ef Ha Hnl) in Hasa.
+  { rewrite (any_source_accessor _ _ _ closedU_wf f _ a Ef Ha Hnl) in Hasa.
     discriminate. }
   unfold get_field_sources.
   match goal with
@@ -2142,9 +2205,9 @@ Proof.
     apply andb_true_iff in Ht as [Hx Hf'].
     apply andb_true_iff in Hx as [Hfx _].
     apply field_eqb_eq in Hf'. subst f'.
-    pose proof (alias_accessor_source _ _ _ closedU f x _ a y Ha Hfx Ef Hc)
+    pose proof (alias_accessor_source _ _ _ closedU_wf f x _ a y Ha Hfx Ef Hc)
       as Hay.
-    rewrite (any_source_alias _ _ _ closedU y a Hay Hy) in Hasa.
+    rewrite (any_source_alias _ _ _ closedU_wf y a Hay Hy) in Hasa.
     discriminate. }
   cbn beta iota.
   apply existsb_exists. exists i.
@@ -2163,13 +2226,13 @@ Proof.
   apply andb_true_iff in Ht as [Hx Hf'].
   apply andb_true_iff in Hx as [Hfx _].
   apply field_eqb_eq in Hf'. subst f'.
-  pose proof (alias_accessor_source _ _ _ closedU f x _ a y Ha Hfx Ef Hcx)
+  pose proof (alias_accessor_source _ _ _ closedU_wf f x _ a y Ha Hfx Ef Hcx)
     as Hay.
   assert (Hasy : s_any_source S y = false).
   { destruct (s_any_source S y) eqn:E; [ | reflexivity ].
-    rewrite (any_source_alias _ _ _ closedU y a Hay E) in Hasa.
+    rewrite (any_source_alias _ _ _ closedU_wf y a Hay E) in Hasa.
     discriminate. }
-  pose proof (sources_alias _ _ _ closedU y a z Hyz Hasy Hay Hasa) as Haz.
+  pose proof (sources_alias _ _ _ closedU_wf y a z Hyz Hasy Hay Hasa) as Haz.
   destruct (no_source_at _ f a z r i Hno Ha) as [_ Hnr].
   rewrite (Hnr Haz Hc) in Hr. discriminate.
 Qed.
@@ -2178,7 +2241,7 @@ Qed.
    if known, has a result with no source (that of rank [i], which the
    call expects of it), and otherwise the witness that it reads has
    none. *)
-Lemma known_never_returns (ap : apply_expr) (a : node) (i : nat) :
+Lemma known_never_returns_wf (ap : apply_expr) (a : node) (i : nat) :
   ap_call_kind ap <> Indirect_unknown_arity ->
   (a, known, node_of_simple (ap_callee ap)) ∈ f_accessor F ->
   callee_result_has_source F T (node_of_simple (ap_callee ap)) i = false ->
@@ -2229,20 +2292,20 @@ Proof.
   - destruct (ap_callee ap) as [x | sym | c0] eqn:Hcallee;
       cbv zeta.
     3:{ cbn [node_of_simple] in Hread.
-        pose proof (any_source_input _ _ _ closedU _ Hconsts) as Hac.
-        rewrite (any_source_accessor _ _ _ closedU _ _ a Hac Hread
+        pose proof (any_source_input _ _ _ closedU_wf _ Hconsts) as Hac.
+        rewrite (any_source_accessor _ _ _ closedU_wf _ _ a Hac Hread
                    (known_not_local is_local Hloc))
           in Hasa.
         discriminate. }
     all: destruct (ap_call_kind ap) eqn:Hkind;
       try (exfalso; apply Hk; first [ reflexivity | exact Hkind ]);
-      exact (one_group_never_returns Known_arity_code_pointer _ a _ _ i
+      exact (one_group_never_returns_wf Known_arity_code_pointer _ a _ _ i
                Hread Hno Hi).
 Qed.
 
 (* The call of the arm, of unknown arity with one group of arguments,
    never returns. *)
-Lemma unknown_never_returns (ap : apply_expr) (a : node) (i : nat) :
+Lemma unknown_never_returns_wf (ap : apply_expr) (a : node) (i : nat) :
   ap_call_kind ap = Indirect_unknown_arity ->
   length (ap_args_arity ap) = 1 ->
   (a, unknown, node_of_simple (ap_callee ap)) ∈ f_accessor F ->
@@ -2263,12 +2326,12 @@ Proof.
   destruct (ap_callee ap) as [x | sym | c0] eqn:Hcallee;
     cbv zeta.
   3:{ cbn [node_of_simple] in Hread.
-      pose proof (any_source_input _ _ _ closedU _ Hconsts) as Hac.
-      rewrite (any_source_accessor _ _ _ closedU _ _ a Hac Hread
+      pose proof (any_source_input _ _ _ closedU_wf _ Hconsts) as Hac.
+      rewrite (any_source_accessor _ _ _ closedU_wf _ _ a Hac Hread
                  (witness_not_local Unknown_arity_code_pointer))
         in Hasa.
       discriminate. }
-  all: exact (one_group_never_returns Unknown_arity_code_pointer _ a _ _ i
+  all: exact (one_group_never_returns_wf Unknown_arity_code_pointer _ a _ _ i
                 Hread Hno Hi).
 Qed.
 
@@ -2294,7 +2357,7 @@ Qed.
 
 (* The witnesses of a call of unknown arity whose result of rank [i] has
    no source of any source have none. *)
-Lemma chain_no_any_at (returns : list node) (exn called : node) (i : nat)
+Lemma chain_no_any_at_wf (returns : list node) (exn called : node) (i : nat)
     (r : node) :
   nth_error returns i = Some r -> s_any_source S r = false ->
   ∀ l first w,
@@ -2307,14 +2370,14 @@ Proof.
   induction l as [ | [f' w'] l IH]; intros first w Hch.
   - destruct Hch as (_ & _ & _ & Hres & _).
     destruct (s_any_source S w) eqn:E; [ | reflexivity ].
-    rewrite (any_source_accessor _ _ _ closedU w _ r E (Hres i r Hi) (Hrl _))
+    rewrite (any_source_accessor _ _ _ closedU_wf w _ r E (Hres i r Hi) (Hrl _))
       in Hno.
     discriminate.
   - destruct Hch as (_ & _ & _ & (v & Hv & Hw') & Hrest).
     pose proof (IH f' w' Hrest) as Hw'0.
     destruct (s_any_source S w) eqn:E; [ | reflexivity ].
-    pose proof (any_source_accessor _ _ _ closedU w _ v E Hv (Hrl _)) as Hav.
-    rewrite (any_source_accessor _ _ _ closedU v _ w' Hav Hw'
+    pose proof (any_source_accessor _ _ _ closedU_wf w _ v E Hv (Hrl _)) as Hav.
+    rewrite (any_source_accessor _ _ _ closedU_wf v _ w' Hav Hw'
                (witness_not_local _))
       in Hw'0.
     discriminate.
@@ -2333,7 +2396,7 @@ Definition approx_at (cs : allocation_sources) (base : node) : Prop :=
    witness [w] of the group by aliases; at the last group, a source with
    a source holds the result of rank [i] only with no source, as its code
    cannot change its calling convention ([cu0_result]). *)
-Lemma chain_arm_never_returns (returns : list node) (exn called : node)
+Lemma chain_arm_never_returns_wf (returns : list node) (exn called : node)
     (i : nat) (x a0 : node) (nres : nat) :
   check_unknown_witnesses F T = true ->
   nth_error returns i = Some x -> (a0, x) ∈ dominated ->
@@ -2351,15 +2414,15 @@ Proof.
   pose proof (return_not_local is_local (Normal i) Hloc) as Hrl.
   induction l as [ | [f' w'] l IH];
     intros first w num n cs base a Hch Hlen Happ Ha Hpath;
-    pose proof (chain_no_any_at returns exn called i x Hi Hasx _ first w Hch)
+    pose proof (chain_no_any_at_wf returns exn called i x Hi Hasx _ first w Hch)
       as Hw;
     (assert (Hasa : s_any_source S a = false)
        by (destruct (s_any_source S a) eqn:E; [ | reflexivity ];
-           rewrite (any_source_fwd is_local F T Hleast a w Hpath E) in Hw;
+           rewrite (any_source_fwd_wf is_local F T Hwf a w Hpath E) in Hw;
            discriminate));
     (assert (Hasb : s_any_source S base = false)
        by (destruct (s_any_source S base) eqn:E; [ | reflexivity ];
-           rewrite (any_source_accessor _ _ _ closedU base _ a E Ha
+           rewrite (any_source_accessor _ _ _ closedU_wf base _ a E Ha
                       (witness_not_local _)) in Hasa;
            discriminate));
     (destruct cs as [ | m]; [ cbn [approx_at] in Happ; congruence | ]);
@@ -2373,9 +2436,9 @@ Proof.
        apply andb_true_iff in Ht as [Ht Hy];
        apply andb_true_iff in Ht as [Hx1 Hf];
        apply field_eqb_eq in Hf; subst f;
-       pose proof (alias_accessor_source _ _ _ closedU base x1 _ a y Ha
+       pose proof (alias_accessor_source _ _ _ closedU_wf base x1 _ a y Ha
                      (Happ x1 Hx1) Hasb Hc) as Hay;
-       rewrite (any_source_alias _ _ _ closedU y a Hay Hy) in Hasa;
+       rewrite (any_source_alias _ _ _ closedU_wf y a Hay Hy) in Hasa;
        discriminate | ]);
     cbn beta iota;
     (* What the group reads: sources of [a] with a source. *)
@@ -2395,13 +2458,13 @@ Proof.
          apply andb_true_iff in Ht as [Ht Hyz];
          apply andb_true_iff in Ht as [Hx1 Hf];
          apply field_eqb_eq in Hf; subst f;
-         pose proof (alias_accessor_source _ _ _ closedU base x1 _ a y Ha
+         pose proof (alias_accessor_source _ _ _ closedU_wf base x1 _ a y Ha
                        (Happ x1 Hx1) Hasb Hc) as Hay;
          assert (Hasy : s_any_source S y = false)
            by (destruct (s_any_source S y) eqn:E; [ | reflexivity ];
-               rewrite (any_source_alias _ _ _ closedU y a Hay E) in Hasa;
+               rewrite (any_source_alias _ _ _ closedU_wf y a Hay E) in Hasa;
                discriminate);
-         exact (conj (sources_alias _ _ _ closedU y a z Hyz Hasy Hay Hasa)
+         exact (conj (sources_alias _ _ _ closedU_wf y a z Hyz Hasy Hay Hasa)
                   Hhz))).
   - destruct num as [ | n' num']; [ | discriminate ].
     destruct Hch as (_ & _ & Hcalled & Hres & _).
@@ -2417,17 +2480,17 @@ Proof.
     destruct (unknown_source F T a base z Hux Ha Hza Hhz)
       as [(b & Hb) (codeid & Hcid)].
     pose proof (path_trans T _ _ _
-                  (sources_path is_local F T Hleast a z Hza) Hpath) as Hpz.
+                  (sources_path_wf is_local F T Hwf a z Hza) Hpath) as Hpz.
     assert (Hhu_w : s_has_usage S w = true).
-    { pose proof (has_usage_any _ _ _ closedU _
-                    (any_usage_input _ _ _ closedU _ Hcalled_any)) as H.
-      exact (has_usage_accessor _ _ _ closedU _ _ w H Hcalled). }
-    pose proof (has_usage_back _ _ Hpz Hhu_w) as Hhu_z.
+    { pose proof (has_usage_any _ _ _ closedU_wf _
+                    (any_usage_input _ _ _ closedU_wf _ Hcalled_any)) as H.
+      exact (has_usage_accessor _ _ _ closedU_wf _ _ w H Hcalled). }
+    pose proof (has_usage_back_wf _ _ Hpz Hhu_w) as Hhu_z.
     pose proof (cc_closed_unknown F T cannot_change b z codeid Hcc Hb Hhu_z
                   Hcid) as Hin_cc.
-    pose proof (proj1 (link _ _ _ _ _ Hrl Hpz (Hres i x Hi) Hc) Hasx)
+    pose proof (proj1 (link_wf _ _ _ _ _ Hrl Hpz (Hres i x Hi) Hc) Hasx)
       as Hxy.
-    rewrite (flow_cannot_change is_local F T Hleast cannot_change
+    rewrite (flow_cannot_change_wf is_local F T Hwf cannot_change
                max_unbox_size lambda_lifting dominated to_unbox Hdom Hunbox x y
                a0 _ _ _ Hxy (proj2 (mem_pair_In _ _ _) Hdx) Ha0 Hy Hc
                eq_refl Hcid)
@@ -2436,11 +2499,11 @@ Proof.
   - destruct num as [ | n' num']; [ discriminate | ].
     cbn [length] in Hlen. injection Hlen as Hlen.
     destruct Hch as (_ & _ & _ & (v & Hv & Hw') & Hrest).
-    pose proof (chain_no_any_at returns exn called i x Hi Hasx _ f' w' Hrest)
+    pose proof (chain_no_any_at_wf returns exn called i x Hi Hasx _ f' w' Hrest)
       as Hw'0.
     assert (Hasv : s_any_source S v = false).
     { destruct (s_any_source S v) eqn:E; [ | reflexivity ].
-      rewrite (any_source_accessor _ _ _ closedU v _ w' E Hw'
+      rewrite (any_source_accessor _ _ _ closedU_wf v _ w' E Hw'
                  (witness_not_local _))
         in Hw'0.
       discriminate. }
@@ -2455,7 +2518,7 @@ Proof.
                 = true ->
                 s_sources S w z = true).
     { intros z Hz. destruct (Hws z Hz) as [Hza _].
-      destruct (sources_fwd is_local F T Hleast a w z Hpath Hza) as [H | H];
+      destruct (sources_fwd_wf is_local F T Hwf a w z Hpath Hza) as [H | H];
         [ rewrite H in Hw; discriminate | exact H ]. }
     refine (IH f' w' num' n' _ v w' Hrest Hlen _ Hw' (path_refl T w')).
     unfold get_field_sources.
@@ -2468,9 +2531,9 @@ Proof.
       apply andb_true_iff in Ht as [Ht Hy].
       apply andb_true_iff in Ht as [Hz Hf].
       apply field_eqb_eq in Hf. subst f.
-      pose proof (alias_accessor_source _ _ _ closedU w z _ v y Hv
+      pose proof (alias_accessor_source _ _ _ closedU_wf w z _ v y Hv
                     (Hws' z Hz) Hw Hc) as Hvy.
-      rewrite (any_source_alias _ _ _ closedU y v Hvy Hy) in Hasv.
+      rewrite (any_source_alias _ _ _ closedU_wf y v Hvy Hy) in Hasv.
       discriminate.
     + intros x1 Hx1. apply existsb_exists in Hx1 as ([[z f] y] & Hc & Ht).
       cbn beta iota in Ht.
@@ -2478,13 +2541,13 @@ Proof.
       apply andb_true_iff in Ht as [Ht Hyx].
       apply andb_true_iff in Ht as [Hz Hf].
       apply field_eqb_eq in Hf. subst f.
-      pose proof (alias_accessor_source _ _ _ closedU w z _ v y Hv
+      pose proof (alias_accessor_source _ _ _ closedU_wf w z _ v y Hv
                     (Hws' z Hz) Hw Hc) as Hvy.
       assert (Hasy : s_any_source S y = false).
       { destruct (s_any_source S y) eqn:E; [ | reflexivity ].
-        rewrite (any_source_alias _ _ _ closedU y v Hvy E) in Hasv.
+        rewrite (any_source_alias _ _ _ closedU_wf y v Hvy E) in Hasv.
         discriminate. }
-      exact (sources_alias _ _ _ closedU y v x1 Hyx Hasy Hvy Hasv).
+      exact (sources_alias _ _ _ closedU_wf y v x1 Hyx Hasy Hvy Hasv).
 Qed.
 
 (* A call of unknown arity with a group of arguments or more: where its
@@ -2499,7 +2562,7 @@ Definition call_ok_chain (ads : list decision) (ap : apply_expr) : Prop :=
     arm_pair (apply_decision_at ads i kind) fd = true ->
     apply_never_returns F S cds (bound_code_metadata e0) ap = true.
 
-Lemma apply_ok_chain (ctx : option code_id) (ce : finite_map (list node))
+Lemma apply_ok_chain_wf (ctx : option code_id) (ce : finite_map (list node))
     (ds : finite_map (list decision)) (ap : apply_expr) :
   FlambdaReaperFlowProofs.apply_edges G noted (unit_codes e0) ctx ce ap ->
   conts_counted (FlambdaReaperFlowProofs.counts ce) (Apply ap) = true ->
@@ -2532,7 +2595,7 @@ Proof.
   { destruct (nth_error ns i) as [x | ] eqn:E; [ exists x; reflexivity | ].
     apply nth_error_None in E. lia. }
   destruct Hx as [x Hx].
-  destruct (apply_decision_facts ds ce _ ns i kind0 x Hagree Hk Hx)
+  destruct (apply_decision_facts_wf ds ce _ ns i kind0 x Hagree Hk Hx)
     as (Had_unbox & _ & _).
   set (ad := apply_decision_at _ i kind0) in *.
   destruct (arm_pair_cases ad _ Harm) as [[Hadu _] | (_ & Hfdu)];
@@ -2544,22 +2607,22 @@ Proof.
     [ destruct (ap_args_arity ap); cbn in Hlen; congruence | ].
   assert (Hwa : s_alias S w a = true).
   { specialize (Hcond w eq_refl). destruct ctx as [c | ]; cbn in Hcond.
-    - exact (alias_propagate _ _ _ closedU _ _ _ (Hlive c eq_refl) Hcond).
-    - exact (alias_input _ _ _ closedU _ _ Hcond). }
+    - exact (alias_propagate _ _ _ closedU_wf _ _ _ (Hlive c eq_refl) Hcond).
+    - exact (alias_input _ _ _ closedU_wf _ _ Hcond). }
   unfold FlambdaReaperFlowProofs.call_groups in Hchain.
   pose proof (unknown_groups_length ap Hnil) as Hglen.
   unfold FlambdaReaperFlowProofs.call_groups in Hglen.
   destruct (at_least_one_group _) as [ | g gs];
     [ destruct (ap_args_arity ap); cbn in Hglen; congruence | ].
   cbn [combine] in Hchain.
-  pose proof (chain_no_any_at _ _ _ i x Hx Hasx _ g w Hchain) as Hw.
+  pose proof (chain_no_any_at_wf _ _ _ i x Hx Hasx _ g w Hchain) as Hw.
   unfold apply_never_returns, code_id_actually_called. rewrite Hind.
   destruct (ap_callee ap) as [y | sym | c0] eqn:Hcallee; cbv zeta.
   3:{ exfalso. cbn [node_of_simple] in Hread.
-      pose proof (any_source_input _ _ _ closedU _ Hconsts) as Hac.
-      pose proof (any_source_accessor _ _ _ closedU _ _ a Hac Hread
+      pose proof (any_source_input _ _ _ closedU_wf _ Hconsts) as Hac.
+      pose proof (any_source_accessor _ _ _ closedU_wf _ _ a Hac Hread
                     (witness_not_local _)) as Haa.
-      rewrite (any_source_alias _ _ _ closedU a w Hwa Haa) in Hw.
+      rewrite (any_source_alias _ _ _ closedU_wf a w Hwa Haa) in Hw.
       discriminate. }
   all: remember (map (fun c => length (unarize_component c))
                    (ap_args_arity ap)) as num eqn:Hnum;
@@ -2567,7 +2630,7 @@ Proof.
       by (rewrite Hnum; apply length_map);
     destruct num as [ | n num']; [ destruct (ap_args_arity ap);
                                    cbn in Hnl; congruence | ];
-    refine (chain_arm_never_returns _ _ _ i x a0 _ Hux Hx Ha0x Ha0 Hlt
+    refine (chain_arm_never_returns_wf _ _ _ i x a0 _ Hux Hx Ha0x Ha0 Hlt
               Hcalled_any _ g w num' n _ _ a Hchain _ _ Hread
               (path_one T _ _ Hwa));
     [ rewrite length_combine; cbn in Hlen, Hglen, Hnl; lia
@@ -2671,10 +2734,98 @@ Qed.
 
 End Unit.
 
+(* The lemmas of the section [Unit] that other files use, of a least
+   solution. *)
+Definition closedU flag is_local u e0 T
+    (Hleast : least_solution is_local (traverse_unit flag u e0) T) :=
+  closedU_wf flag is_local u e0 T
+    (wrapper_facts_of_least is_local _ T Hleast).
+
+Definition link flag is_local u e0 T
+    (Hleast : least_solution is_local (traverse_unit flag u e0) T) :=
+  link_wf flag is_local u e0 T (wrapper_facts_of_least is_local _ T Hleast).
+
+Definition apply_ok flag is_local u e0 T cannot_change max_unbox_size
+    lambda_lifting dominated to_unbox Hloc
+    (Hleast : least_solution is_local (traverse_unit flag u e0) T) :=
+  apply_ok_wf flag is_local u e0 T cannot_change max_unbox_size
+    lambda_lifting dominated to_unbox Hloc
+    (wrapper_facts_of_least is_local _ T Hleast).
+
+Definition calls_ok flag is_local u e0 T cannot_change max_unbox_size
+    lambda_lifting dominated to_unbox Hloc
+    (Hleast : least_solution is_local (traverse_unit flag u e0) T) :=
+  calls_ok_wf flag is_local u e0 T cannot_change max_unbox_size
+    lambda_lifting dominated to_unbox Hloc
+    (wrapper_facts_of_least is_local _ T Hleast).
+
+Definition one_group_never_returns flag is_local u e0 T Hloc
+    (Hleast : least_solution is_local (traverse_unit flag u e0) T) :=
+  one_group_never_returns_wf flag is_local u e0 T Hloc
+    (wrapper_facts_of_least is_local _ T Hleast).
+
+Definition known_never_returns flag is_local u e0 T Hloc
+    (Hleast : least_solution is_local (traverse_unit flag u e0) T) :=
+  known_never_returns_wf flag is_local u e0 T Hloc
+    (wrapper_facts_of_least is_local _ T Hleast).
+
+Definition unknown_never_returns flag is_local u e0 T Hloc
+    (Hleast : least_solution is_local (traverse_unit flag u e0) T) :=
+  unknown_never_returns_wf flag is_local u e0 T Hloc
+    (wrapper_facts_of_least is_local _ T Hleast).
+
 (* ======================================================================== *)
 (* The statements                                                           *)
 (* ======================================================================== *)
 
+Lemma arm_unit_wf (flag : reaper_preserve_direct_calls)
+    (is_local : field -> bool)
+    (u : unit_interface) (e : expr) (T : tables) (cannot_change : list node)
+    (max_unbox_size : nat) (lambda_lifting : bool)
+    (dominated : list (node * node)) (to_unbox : list node) :
+  let F := traverse_unit flag u e in
+  let code_deps := unit_code_deps flag u e in
+  let unboxed := unit_unboxed F T dominated to_unbox e in
+  is_local_slots_only is_local ->
+  (∀ f : field, is_local f = false) ∨ projection_free e = true ->
+  in_flow_fragment e = true ->
+  wrapper_facts is_local F T ->
+  check_cc_closed F T cannot_change = true ->
+  check_dominated T dominated = true ->
+  check_to_unbox_fixed is_local F T cannot_change max_unbox_size
+    lambda_lifting to_unbox
+  = true ->
+  FlambdaReaperCallingConventionsSpec.check_apply_widgets F T = true ->
+  check_used_code_ids T = true ->
+  check_argument_reads F = true ->
+  check_known_witnesses F T code_deps = true ->
+  conts_counted (unit_counts u) e = true ->
+  plain_kinds e = true ->
+  ∀ (ads : list decision) (ap : apply_expr),
+    (ads, ap) ∈ unit_rebuilt_calls T cannot_change code_deps unboxed e ->
+    call_ok flag u e T cannot_change dominated to_unbox ads ap
+    ∧ call_ok_indirect flag u e T cannot_change dominated to_unbox ads ap.
+Proof.
+  intros F code_deps unboxed Hloc Hslots Hfrag Hwf Hcc Hdom Hunbox Hwidgets
+    Hcodes Hargs Hknown Hcount Hkinds ads ap Hin.
+  destruct (unit_facts flag u e (∀ f : field, is_local f = false) Hfrag
+              Hslots)
+    as (noted & deps & Hedges & Hconsts & Hunit & Hnodup & Hids).
+  assert (Hagree : agree flag u e T dominated to_unbox [] (unit_conts u)).
+  { intros k ns Hk. left. split; [ reflexivity | ].
+    intros n Hn. apply (any_usage_input _ _ _ (closedS_wf _ _ _ Hwf)).
+    apply (Hunit k n). unfold unit_cont_nodes. rewrite Hk. exact Hn. }
+  exact (proj1 (calls_ok_wf flag is_local u e T cannot_change max_unbox_size
+                  lambda_lifting dominated to_unbox Hloc Hwf Hcc Hdom Hunbox
+                  Hwidgets Hcodes Hargs Hknown _ noted deps Hconsts Hnodup Hids
+                  (fun id c Hc =>
+                     proj1 (unit_codes_edges _ _ _ _ _ _ _ _ _) e None
+                       (unit_conts u) Hedges id c Hc))
+           e None (unit_conts u) [] Hedges Hcount Hkinds
+           ltac:(intros c Hc; discriminate) Hagree ads ap Hin).
+Qed.
+
+(* [arm_unit] of a least solution. *)
 Lemma arm_unit (flag : reaper_preserve_direct_calls) (is_local : field -> bool)
     (u : unit_interface) (e : expr) (T : tables) (cannot_change : list node)
     (max_unbox_size : nat) (lambda_lifting : bool)
@@ -2702,26 +2853,57 @@ Lemma arm_unit (flag : reaper_preserve_direct_calls) (is_local : field -> bool)
     call_ok flag u e T cannot_change dominated to_unbox ads ap
     ∧ call_ok_indirect flag u e T cannot_change dominated to_unbox ads ap.
 Proof.
-  intros F code_deps unboxed Hloc Hslots Hfrag Hleast Hcc Hdom Hunbox Hwidgets
-    Hcodes Hargs Hknown Hcount Hkinds ads ap Hin.
+  intros F code_deps unboxed Hloc Hslots Hfrag Hleast.
+  exact (arm_unit_wf flag is_local u e T cannot_change max_unbox_size
+           lambda_lifting dominated to_unbox Hloc Hslots Hfrag
+           (wrapper_facts_of_least is_local F T Hleast)).
+Qed.
+
+(* The calls of unknown arity of the unit, with any number of groups. *)
+Lemma arm_chain_unit_wf (flag : reaper_preserve_direct_calls)
+    (is_local : field -> bool) (u : unit_interface) (e : expr) (T : tables)
+    (cannot_change : list node) (max_unbox_size : nat)
+    (lambda_lifting : bool) (dominated : list (node * node))
+    (to_unbox : list node) :
+  let F := traverse_unit flag u e in
+  let code_deps := unit_code_deps flag u e in
+  let unboxed := unit_unboxed F T dominated to_unbox e in
+  is_local_slots_only is_local ->
+  (∀ f : field, is_local f = false) ∨ projection_free e = true ->
+  in_flow_fragment e = true ->
+  wrapper_facts is_local F T ->
+  check_cc_closed F T cannot_change = true ->
+  check_dominated T dominated = true ->
+  check_to_unbox_fixed is_local F T cannot_change max_unbox_size
+    lambda_lifting to_unbox
+  = true ->
+  check_used_code_ids T = true ->
+  conts_counted (unit_counts u) e = true ->
+  plain_kinds e = true ->
+  ∀ (ads : list decision) (ap : apply_expr),
+    (ads, ap) ∈ unit_rebuilt_calls T cannot_change code_deps unboxed e ->
+    call_ok_chain flag u e T cannot_change dominated to_unbox ads ap.
+Proof.
+  intros F code_deps unboxed Hloc Hslots Hfrag Hwf Hcc Hdom Hunbox Hcodes
+    Hcount Hkinds ads ap Hin.
   destruct (unit_facts flag u e (∀ f : field, is_local f = false) Hfrag
               Hslots)
     as (noted & deps & Hedges & Hconsts & Hunit & Hnodup & Hids).
   assert (Hagree : agree flag u e T dominated to_unbox [] (unit_conts u)).
   { intros k ns Hk. left. split; [ reflexivity | ].
-    intros n Hn. apply (any_usage_input _ _ _ (closedS _ _ _ Hleast)).
+    intros n Hn. apply (any_usage_input _ _ _ (closedS_wf _ _ _ Hwf)).
     apply (Hunit k n). unfold unit_cont_nodes. rewrite Hk. exact Hn. }
-  exact (proj1 (calls_ok flag is_local u e T cannot_change max_unbox_size
-                  lambda_lifting dominated to_unbox Hloc Hleast Hcc Hdom Hunbox
-                  Hwidgets Hcodes Hargs Hknown _ noted deps Hconsts Hnodup Hids
-                  (fun id c Hc =>
-                     proj1 (unit_codes_edges _ _ _ _ _ _ _ _ _) e None
-                       (unit_conts u) Hedges id c Hc))
+  exact (proj1 (calls_with flag u e T cannot_change dominated to_unbox Hcodes
+                  _ noted deps Hnodup
+                  (call_ok_chain flag u e T cannot_change dominated to_unbox)
+                  (apply_ok_chain_wf flag is_local u e T cannot_change
+                     max_unbox_size lambda_lifting dominated to_unbox Hloc
+                     Hwf Hcc Hdom Hunbox noted Hconsts))
            e None (unit_conts u) [] Hedges Hcount Hkinds
            ltac:(intros c Hc; discriminate) Hagree ads ap Hin).
 Qed.
 
-(* The calls of unknown arity of the unit, with any number of groups. *)
+(* [arm_chain_unit] of a least solution. *)
 Lemma arm_chain_unit (flag : reaper_preserve_direct_calls)
     (is_local : field -> bool) (u : unit_interface) (e : expr) (T : tables)
     (cannot_change : list node) (max_unbox_size : nat)
@@ -2746,23 +2928,10 @@ Lemma arm_chain_unit (flag : reaper_preserve_direct_calls)
     (ads, ap) ∈ unit_rebuilt_calls T cannot_change code_deps unboxed e ->
     call_ok_chain flag u e T cannot_change dominated to_unbox ads ap.
 Proof.
-  intros F code_deps unboxed Hloc Hslots Hfrag Hleast Hcc Hdom Hunbox Hcodes
-    Hcount Hkinds ads ap Hin.
-  destruct (unit_facts flag u e (∀ f : field, is_local f = false) Hfrag
-              Hslots)
-    as (noted & deps & Hedges & Hconsts & Hunit & Hnodup & Hids).
-  assert (Hagree : agree flag u e T dominated to_unbox [] (unit_conts u)).
-  { intros k ns Hk. left. split; [ reflexivity | ].
-    intros n Hn. apply (any_usage_input _ _ _ (closedS _ _ _ Hleast)).
-    apply (Hunit k n). unfold unit_cont_nodes. rewrite Hk. exact Hn. }
-  exact (proj1 (calls_with flag u e T cannot_change dominated to_unbox Hcodes
-                  _ noted deps Hnodup
-                  (call_ok_chain flag u e T cannot_change dominated to_unbox)
-                  (apply_ok_chain flag is_local u e T cannot_change
-                     max_unbox_size lambda_lifting dominated to_unbox Hloc
-                     Hleast Hcc Hdom Hunbox noted Hconsts))
-           e None (unit_conts u) [] Hedges Hcount Hkinds
-           ltac:(intros c Hc; discriminate) Hagree ads ap Hin).
+  intros F code_deps unboxed Hloc Hslots Hfrag Hleast.
+  exact (arm_chain_unit_wf flag is_local u e T cannot_change max_unbox_size
+           lambda_lifting dominated to_unbox Hloc Hslots Hfrag
+           (wrapper_facts_of_least is_local F T Hleast)).
 Qed.
 
 Theorem arm_needs_no_source : arm_needs_no_source_statement.

@@ -56,12 +56,17 @@
    that the reaper with types keeps are proved last, by induction on the
    subkind ([rewrite_kind_with_subkind_sound]).
 
-   Of a least solution, the proofs read that it is closed, has no stale
-   tuple, and two facts of its derivations ([usages_carry_sources],
-   [has_source_sources]); these hold as well of a least solution of the
-   rules with the fix of local fields, by the same induction on the
-   derivations ([least_either]), so that each statement is proved of the
-   two. The runs keep the static sets whole
+   Of a least solution, the proofs read that it is closed and two facts
+   of its derivations ([usages_carry_sources], [has_source_sources]);
+   these hold as well of a least solution of the rules with the fix of
+   local fields, by the same induction on the derivations
+   ([least_either]), so that each statement is proved of the two. The
+   lemmas that read them are stated of tables that have them
+   ([types_facts]), as the tables of the compiler's schedule do
+   (FlambdaReaperTypesScheduleProofs.v); those that other files use of a
+   least solution are their instances ([types_facts_of_least]). Where a
+   proof read that no tuple is stale, it reads a case on the guard of the
+   rule that it applies (section [Facts]). The runs keep the static sets whole
    ([rebuild_exit_relation_whole_holds]): the rebuild keeps the sets of
    a term well-formed ([rebuild_sets_well_formed]), so that the rebuilt
    unit binds the symbols of its static sets together
@@ -544,6 +549,27 @@ Definition least_either (is_local : field -> bool) (F : facts) (T : tables)
     : Prop :=
   least_solution is_local F T ∨ least_solution_local is_local F T.
 
+(* Tables closed under the rules, whose usages of a node carry the
+   sources of the node (or have any source), and where a node with a
+   source has any source or a source that has a source. *)
+Definition types_facts (is_local : field -> bool) (F : facts) (T : tables)
+    : Prop :=
+  closed is_local (graph_of_facts F) (solution_of_tables T)
+  ∧ (∀ x u : node,
+       s_usages (solution_of_tables T) x u = true ->
+       (∀ s : node,
+          s_sources (solution_of_tables T) x s = true ->
+          s_sources (solution_of_tables T) u s = true
+          ∨ s_any_source (solution_of_tables T) u = true)
+       ∧ (s_any_source (solution_of_tables T) x = true ->
+          s_any_source (solution_of_tables T) u = true))
+  ∧ (∀ x : node,
+       s_has_source (solution_of_tables T) x = true ->
+       s_any_source (solution_of_tables T) x = true
+       ∨ ∃ y : node,
+           s_sources (solution_of_tables T) x y = true
+           ∧ s_has_source (solution_of_tables T) y = true).
+
 Section Least_facts.
 
 Variable is_local : field -> bool.
@@ -710,17 +736,78 @@ Proof.
                  base (least_local_holds is_local F T Hl _ Hd) H).
 Qed.
 
+(* A least solution has [types_facts]. *)
+Lemma types_facts_of_least : types_facts is_local F T.
+Proof.
+  split; [ exact least_closed_tables | split ].
+  - exact usages_carry_sources.
+  - exact has_source_sources.
+Qed.
+
+End Least_facts.
+
+Section Facts.
+
+Variable is_local : field -> bool.
+Variable F : facts.
+Variable T : tables.
+Hypothesis Hfacts : types_facts is_local F T.
+
+Local Abbreviation G := (graph_of_facts F).
+Local Abbreviation sol := (solution_of_tables T).
+
+Lemma tf_closed : closed is_local G sol.
+Proof. exact (proj1 Hfacts). Qed.
+
+Lemma tf_usages_carry_sources (x u : node) :
+  s_usages sol x u = true ->
+  (∀ s : node,
+     s_sources sol x s = true ->
+     s_sources sol u s = true ∨ s_any_source sol u = true)
+  ∧ (s_any_source sol x = true -> s_any_source sol u = true).
+Proof. exact (proj1 (proj2 Hfacts) x u). Qed.
+
+Lemma tf_has_source_sources (x : node) :
+  s_has_source sol x = true ->
+  s_any_source sol x = true
+  ∨ ∃ y : node, s_sources sol x y = true ∧ s_has_source sol y = true.
+Proof. exact (proj2 (proj2 Hfacts) x). Qed.
+
 Variable sets : list set_of_closures.
 
 Local Abbreviation ctx := (plain_context is_local F T sets).
 
+(* [get_one_field_usage_of_constructors]. *)
+Lemma get_one_field_usage_of_constructors_spec (cs : list node) (f : field) :
+  match get_one_field_usage_of_constructors ctx cs f with
+  | Unknown => ∃ c : node, c ∈ cs ∧ field_used_top ctx c f = true
+  | Bottom => True
+  | Ok ys =>
+    (∀ c : node, c ∈ cs -> field_used_top ctx c f = false)
+    ∧ ∀ y : node,
+        y ∈ ys -> ∃ c : node, c ∈ cs ∧ y ∈ field_used_as ctx c f
+  end.
+Proof.
+  unfold get_one_field_usage_of_constructors.
+  destruct (existsb (fun c => field_used_top ctx c f) cs) eqn:Htop.
+  { apply existsb_exists in Htop as (c & Hc & Htop). exists c. auto. }
+  assert (Hnot : ∀ c : node, c ∈ cs -> field_used_top ctx c f = false).
+  { intros c Hc. apply not_true_iff_false. intros H.
+    apply not_true_iff_false in Htop. apply Htop. apply existsb_exists.
+    exists c. auto. }
+  destruct (dedup_nodes (flat_map (fun c => field_used_as ctx c f) cs))
+    as [ | y0 ys] eqn:Hl; [ exact I | ].
+  split; [ exact Hnot | ]. intros y Hy. rewrite <- Hl in Hy.
+  apply In_dedup_nodes, in_flat_map in Hy. exact Hy.
+Qed.
+
 (* A field of which [field_used_top] holds: what an allocation holds
    there has any usage. *)
-Lemma field_used_top_any_usage (c from : node) (f : field) :
+Lemma tf_field_used_top_any_usage (c from : node) (f : field) :
   field_used_top ctx c f = true -> g_constructor G c f from ->
   s_any_usage sol from = true.
 Proof.
-  intros Htop Hcons. pose proof least_closed_tables as Hc.
+  intros Htop Hcons. pose proof tf_closed as Hc.
   unfold field_used_top in Htop. cbn [plain_context rc_is_local] in Htop.
   apply andb_true_iff in Htop as [_ Htop].
   repeat apply orb_true_iff in Htop as [Htop | Htop].
@@ -730,13 +817,18 @@ Proof.
   - apply existsb_exists in Htop as (u & Hu & Hy).
     apply existsb_exists in Hy as (y & Hy & Hauy).
     apply usages_of_iff in Hu. apply accessors_of_iff in Hy.
-    assert (Halias : s_alias sol y from = true).
-    { destruct (is_local f) eqn:Hloc.
-      - exact (alias_local_constructor_usage _ _ _ Hc c u f y from Hloc Hcons
-                 Hu Hy).
-      - exact (alias_constructor_usage _ _ _ Hc c u f y from Hcons Hu
-                 (usages_not_any c u Hu) Hy). }
-    exact (any_usage_alias _ _ _ Hc y from Hauy Halias).
+    destruct (is_local f) eqn:Hloc.
+    + exact (any_usage_alias _ _ _ Hc y from Hauy
+               (alias_local_constructor_usage _ _ _ Hc c u f y from Hloc
+                  Hcons Hu Hy)).
+    + (* The guard of [alias_constructor_usage]: where [c] has any usage,
+         what it holds at a field that is not local has any usage. *)
+      destruct (s_any_usage sol c) eqn:Hauc;
+        [ exact (any_usage_constructor _ _ _ Hc c f from Hauc Hcons Hloc)
+        | ].
+      exact (any_usage_alias _ _ _ Hc y from Hauy
+               (alias_constructor_usage _ _ _ Hc c u f y from Hcons Hu Hauc
+                  Hy)).
   - apply andb_true_iff in Htop as [Hau Hread].
     apply existsb_exists in Hread as ([f' y] & Hin & Hy).
     apply andb_true_iff in Hy as [Hf Hauy]. cbn [fst snd] in Hf, Hauy.
@@ -765,13 +857,13 @@ Qed.
 (* A node of [field_used_as] of an allocation, where [field_used_top] does
    not hold: it has a use, not any usage, and is an alias of what the
    allocation holds there. *)
-Lemma field_used_as_alias (c from y : node) (f : field) :
+Lemma tf_field_used_as_alias (c from y : node) (f : field) :
   y ∈ field_used_as ctx c f -> g_constructor G c f from ->
   field_used_top ctx c f = false ->
   s_has_usage sol y = true ∧ s_any_usage sol y = false
   ∧ s_alias sol y from = true.
 Proof.
-  intros Hy Hcons Htop. pose proof least_closed_tables as Hc.
+  intros Hy Hcons Htop. pose proof tf_closed as Hc.
   assert (Hne : is_nil (constructors_of ctx c f) = false).
   { destruct (constructors_of ctx c f) eqn:Hl; [ | reflexivity ].
     apply (constructors_of_iff ctx) in Hcons. rewrite Hl in Hcons.
@@ -796,8 +888,13 @@ Proof.
     + destruct (is_local f) eqn:Hloc.
       * exact (alias_local_constructor_usage _ _ _ Hc c u f y from Hloc Hcons
                  Hu Hy).
-      * exact (alias_constructor_usage _ _ _ Hc c u f y from Hcons Hu
-                 (usages_not_any c u Hu) Hy).
+      * (* The guard of [alias_constructor_usage]: [c] has not any
+           usage, as [field_used_top] does not hold. *)
+        assert (Hauc : s_any_usage sol c = false).
+        { rewrite ?Hloc in Htop. cbn [negb] in Htop.
+          rewrite andb_true_r in Htop. exact Htop. }
+        exact (alias_constructor_usage _ _ _ Hc c u f y from Hcons Hu Hauc
+                 Hy).
   - destruct (any_usage ctx c) eqn:Hau; [ | destruct Hy ].
     apply in_map_iff in Hy as ([f' y'] & Hy' & Hin). cbn [snd] in Hy'.
     subst y'. apply filter_In in Hin as [Hin Hfy].
@@ -833,33 +930,9 @@ Proof.
                Hcons).
 Qed.
 
-(* [get_one_field_usage_of_constructors]. *)
-Lemma get_one_field_usage_of_constructors_spec (cs : list node) (f : field) :
-  match get_one_field_usage_of_constructors ctx cs f with
-  | Unknown => ∃ c : node, c ∈ cs ∧ field_used_top ctx c f = true
-  | Bottom => True
-  | Ok ys =>
-    (∀ c : node, c ∈ cs -> field_used_top ctx c f = false)
-    ∧ ∀ y : node,
-        y ∈ ys -> ∃ c : node, c ∈ cs ∧ y ∈ field_used_as ctx c f
-  end.
-Proof.
-  unfold get_one_field_usage_of_constructors.
-  destruct (existsb (fun c => field_used_top ctx c f) cs) eqn:Htop.
-  { apply existsb_exists in Htop as (c & Hc & Htop). exists c. auto. }
-  assert (Hnot : ∀ c : node, c ∈ cs -> field_used_top ctx c f = false).
-  { intros c Hc. apply not_true_iff_false. intros H.
-    apply not_true_iff_false in Htop. apply Htop. apply existsb_exists.
-    exists c. auto. }
-  destruct (dedup_nodes (flat_map (fun c => field_used_as ctx c f) cs))
-    as [ | y0 ys] eqn:Hl; [ exact I | ].
-  split; [ exact Hnot | ]. intros y Hy. rewrite <- Hl in Hy.
-  apply In_dedup_nodes, in_flat_map in Hy. exact Hy.
-Qed.
-
 (* [follow_field_for_set_of_closures] of a set whose closures all hold
    [from] at the value slot [w]: it holds where [from] is. *)
-Lemma follow_field_for_set_at (nodes : list (function_slot * node))
+Lemma tf_follow_field_for_set_at (nodes : list (function_slot * node))
     (w : value_slot) (from : node) (m0 : rewrite_metadata) :
   (∀ (g : function_slot) (c : node),
      (g, c) ∈ nodes ->
@@ -867,7 +940,7 @@ Lemma follow_field_for_set_at (nodes : list (function_slot * node))
   follow_field_for_set_of_closures ctx nodes w = Some m0 ->
   metadata_at sol m0 from.
 Proof.
-  intros Hheld. pose proof least_closed_tables as Hc.
+  intros Hheld. pose proof tf_closed as Hc.
   unfold follow_field_for_set_of_closures.
   destruct (forallb _ nodes);
     [ intros [= <-]; intros a _ _; exact I | ].
@@ -894,12 +967,12 @@ Proof.
     + intros [= <-]. intros a Ha _. cbn [describes].
       destruct Ha as (_ & _ & _ & Hau & _). apply Hau.
       destruct Hu as (c & Hcin & Htop).
-      exact (field_used_top_any_usage c from _ Htop (Hcons c Hcin)).
+      exact (tf_field_used_top_any_usage c from _ Htop (Hcons c Hcin)).
     + intros [= <-]. intros a Ha Hha. cbn [describes].
       destruct (s_any_usage sol a) eqn:Hau; [ left; reflexivity | right ].
       intros z Hz. apply get_direct_usages_iff in Hz as (y & Hy & Hyz & Hhz).
       destruct Hu as [Hnot Hys]. destruct (Hys y Hy) as (c & Hcin & Hyc).
-      destruct (field_used_as_alias c from y _ Hyc (Hcons c Hcin)
+      destruct (tf_field_used_as_alias c from y _ Hyc (Hcons c Hcin)
                   (Hnot c Hcin)) as (Hhy & Hnay & Halias).
       destruct Ha as (_ & _ & _ & Hau_n & Hus_n).
       assert (Hnaf : s_any_usage sol from = false).
@@ -914,7 +987,7 @@ Proof.
 Qed.
 
 (* It has an answer where [from] has a source. *)
-Lemma follow_field_for_set_some (nodes : list (function_slot * node))
+Lemma tf_follow_field_for_set_some (nodes : list (function_slot * node))
     (w : value_slot) (from : node) :
   (∀ (g : function_slot) (c : node),
      (g, c) ∈ nodes ->
@@ -931,12 +1004,79 @@ Proof.
   - exfalso.
     destruct (Hs from (proj2 (Hheld g0 c0 (or_introl eq_refl) from) eq_refl))
       as [Hnas Hno].
-    destruct (has_source_sources from Hhs) as [Has | (y & Hy & Hhy)];
+    destruct (tf_has_source_sources from Hhs) as [Has | (y & Hy & Hhy)];
       [ exact (bool_both _ Has Hnas) | exact (Hno y Hy Hhy) ].
   - destruct (get_one_field_usage_of_constructors ctx _ _); discriminate.
 Qed.
 
-End Least_facts.
+End Facts.
+
+Section Least_fields.
+
+Variable is_local : field -> bool.
+Variable F : facts.
+Variable T : tables.
+Hypothesis Hleast : least_either is_local F T.
+
+Local Abbreviation G := (graph_of_facts F).
+Local Abbreviation sol := (solution_of_tables T).
+
+Variable sets : list set_of_closures.
+
+Local Abbreviation ctx := (plain_context is_local F T sets).
+
+(* The lemmas of the section [Facts], of a least solution. *)
+(* A field of which [field_used_top] holds: what an allocation holds
+   there has any usage. *)
+Lemma field_used_top_any_usage (c from : node) (f : field) :
+  field_used_top ctx c f = true -> g_constructor G c f from ->
+  s_any_usage sol from = true.
+Proof.
+  exact (tf_field_used_top_any_usage is_local F T
+         (types_facts_of_least is_local F T Hleast) sets c from f).
+Qed.
+
+(* A node of [field_used_as] of an allocation, where [field_used_top] does
+   not hold: it has a use, not any usage, and is an alias of what the
+   allocation holds there. *)
+Lemma field_used_as_alias (c from y : node) (f : field) :
+  y ∈ field_used_as ctx c f -> g_constructor G c f from ->
+  field_used_top ctx c f = false ->
+  s_has_usage sol y = true ∧ s_any_usage sol y = false
+  ∧ s_alias sol y from = true.
+Proof.
+  exact (tf_field_used_as_alias is_local F T
+         (types_facts_of_least is_local F T Hleast) sets c from y f).
+Qed.
+
+(* [follow_field_for_set_of_closures] of a set whose closures all hold
+   [from] at the value slot [w]: it holds where [from] is. *)
+Lemma follow_field_for_set_at (nodes : list (function_slot * node))
+    (w : value_slot) (from : node) (m0 : rewrite_metadata) :
+  (∀ (g : function_slot) (c : node),
+     (g, c) ∈ nodes ->
+     ∀ b : node, g_constructor G c (Field_value_slot w) b <-> b = from) ->
+  follow_field_for_set_of_closures ctx nodes w = Some m0 ->
+  metadata_at sol m0 from.
+Proof.
+  exact (tf_follow_field_for_set_at is_local F T
+         (types_facts_of_least is_local F T Hleast) sets nodes w from m0).
+Qed.
+
+(* It has an answer where [from] has a source. *)
+Lemma follow_field_for_set_some (nodes : list (function_slot * node))
+    (w : value_slot) (from : node) :
+  (∀ (g : function_slot) (c : node),
+     (g, c) ∈ nodes ->
+     ∀ b : node, g_constructor G c (Field_value_slot w) b <-> b = from) ->
+  s_has_source sol from = true ->
+  follow_field_for_set_of_closures ctx nodes w <> None.
+Proof.
+  exact (tf_follow_field_for_set_some is_local F T
+         (types_facts_of_least is_local F T Hleast) sets nodes w from).
+Qed.
+
+End Least_fields.
 
 (* ======================================================================== *)
 (* What [follow_field] and [metadata_for_name] keep                         *)
@@ -2238,7 +2378,7 @@ Local Abbreviation G := (graph_of_facts F).
 Local Abbreviation sol := (solution_of_tables T).
 
 Hypothesis Hc : closed is_local G sol.
-Hypothesis Hleast : least_either is_local F T.
+Hypothesis Hleast : types_facts is_local F T.
 Hypothesis Hlocal : is_local_slots_only is_local.
 Hypothesis Hsets : sets_of_graph G sets.
 Hypothesis Henv : typing_env_satisfied_strictly statics valuation tenv.
@@ -3087,7 +3227,7 @@ Qed.
 
 (* [refine_sets_of_closures] keeps the set of an allocation of a closure
    that the metadata describes. *)
-Lemma refine_keeps (m : rewrite_metadata) (slot : function_slot)
+Lemma refine_keeps_tf (m : rewrite_metadata) (slot : function_slot)
     (code_ids : list (function_slot * Or_unknown.t code_id))
     (mbl : must_be_local) (S0 : set_of_closures) (a : node) :
   forgets m = false -> describes sol m a ->
@@ -3098,7 +3238,7 @@ Lemma refine_keeps (m : rewrite_metadata) (slot : function_slot)
   S0 ∈ fst (refine_sets_of_closures fx ctx m slot code_ids mbl).
 Proof.
   intros Hm Hd Hself HS0 Hat Hbound Hcodes.
-  pose proof (least_closed_tables is_local F T Hleast) as Hc'.
+  pose proof (tf_closed is_local F T Hleast) as Hc'.
   assert (Hcand :
             S0 ∈ filter
                    (fun set =>
@@ -3143,7 +3283,7 @@ Proof.
         destruct (any_source ctx u) eqn:Hasu; [ destruct Hl | ].
         destruct Hl as [<- | []].
         destruct (Hus u Hu) as [Hau_u _].
-        destruct (usages_carry_sources is_local F T Hleast a u Hau_u)
+        destruct (tf_usages_carry_sources is_local F T Hleast a u Hau_u)
           as [Hcarry Hany].
         assert (Hnas : s_any_source sol a = false).
         { apply not_true_iff_false. intros Has.
@@ -3281,7 +3421,7 @@ Proof. intros H. injection H as H. exact H. Qed.
 
 (* The rule of a closure, applied to a type that holds of a value of the
    first run, holds of what the second run has for it. *)
-Lemma closure_sound (rw : rewrite_metadata -> flambda_type -> flambda_type)
+Lemma closure_sound_tf (rw : rewrite_metadata -> flambda_type -> flambda_type)
     (m : rewrite_metadata) (t : flambda_type) (v v' : value)
     (spec : closure_rewrite) :
   rw_sound_ext rw -> rw_alias rw ->
@@ -3355,7 +3495,7 @@ Proof.
   destruct (closure_rule_inv m slot am fts cts vsts _ spec Hrule)
     as (mbl0 & mbl & local_sets & first & rest & vsr & fsr
         & Hr & Hmem & Hf & Hspec).
-  pose proof (refine_keeps m slot _ mbl0 S0 (sites slot) Hm Hdesc Hself HS0
+  pose proof (refine_keeps_tf m slot _ mbl0 S0 (sites slot) Hm Hdesc Hself HS0
                 Hat_slot HS0slot Hcodes) as HS0loc.
   rewrite Hr in HS0loc. cbn [fst] in HS0loc.
   (* The value slots of the closure that a closure of the set uses. *)
@@ -3397,7 +3537,7 @@ Proof.
     destruct (follow_field_for_set_cases ctx nodes0 w) as [Hal | Huse];
       [ rewrite Hal; discriminate | ].
     destruct (Hheld w x Hx Huse) as (from & x' & Hsh & Hhsf & _).
-    exact (follow_field_for_set_some is_local F T Hleast sets nodes0 w from
+    exact (tf_follow_field_for_set_some is_local F T Hleast sets nodes0 w from
              (Hnodes_held w from Hsh) Hhsf). }
   assert (He0 : slots_of_local_set ctx (domain vsts) (domain cts) S0
                 = Some (vsl, fsl)).
@@ -3429,7 +3569,7 @@ Proof.
     split; [ exact Hty | split; [ exact Hx | split; [ exact Hx' | ] ] ].
     split; [ exact Hrv | split; [ exact Hhuf | ] ].
     intros a Ha Hha. apply Hdm.
-    exact (follow_field_for_set_at is_local F T Hleast sets nodes0 w from m0
+    exact (tf_follow_field_for_set_at is_local F T Hleast sets nodes0 w from m0
              (Hnodes_held w from Hsh) Hfol a Ha Hha). }
   (* The function slots of the rewritten type. *)
   assert (Hfs_kept :
@@ -3527,7 +3667,7 @@ Proof.
 Qed.
 
 (* The rewriting, by induction on its fuel. *)
-Lemma rewrite_sound (fuel : nat) :
+Lemma rewrite_sound_tf (fuel : nat) :
   rw_sound_ext (rewrite_arbitrary fx ctx tenv canon fuel)
   ∧ rw_sound_ext (rewrite fx ctx tenv canon fuel).
 Proof.
@@ -3574,12 +3714,20 @@ Proof.
                (rule_identity_not_forgets m t Hrule) Ht Hv Hsat).
     + exact (sat_unknown_of_kind v v' t Hsat
                (ext_kind m v v' Hv)).
-    + exact (closure_sound (rewrite_arbitrary fx ctx tenv canon fuel) m t v
+    + exact (closure_sound_tf (rewrite_arbitrary fx ctx tenv canon fuel) m t v
                v' spec IHa (rewrite_arbitrary_alias fuel IHa) Ht Hv Hsat
                Hrule).
 Qed.
 
 End Sound.
+
+(* [rewrite_sound] of a least solution. *)
+Definition rewrite_sound fx Hb Hal Hr Hn is_local F T sets tenv canon
+    statics statics' valuation valuation' loose Hc
+    (Hleast : least_either is_local F T) :=
+  rewrite_sound_tf fx Hb Hal Hr Hn is_local F T sets tenv canon statics
+    statics' valuation valuation' loose Hc
+    (types_facts_of_least is_local F T Hleast).
 
 (* The fixes under which the rewriting is proved sound: those of boxed
    numbers, of [refine_sets_of_closures] and of the nullability of
@@ -5176,7 +5324,7 @@ Local Abbreviation cm := (U.bound_code_my_closures e).
 Local Abbreviation unboxed :=
   (fst (U.unit_unboxed_fields F T dominated to_unbox e)).
 
-Hypothesis Hleast : least_either is_local F T.
+Hypothesis Hleast : types_facts is_local F T.
 Hypothesis Hlocal : is_local_slots_only is_local.
 Hypothesis Hsets : sets_of_graph G sets.
 Hypothesis Hkinds : block_fields_of_one_kind G.
@@ -5189,7 +5337,7 @@ Hypothesis Hwhole : loose = true -> static_sets_whole sol statics statics'.
 Hypothesis Huses : UCS.check_unboxed_uses F T unboxed = true.
 
 Lemma unboxed_closed : closed is_local G sol.
-Proof. exact (least_closed_tables is_local F T Hleast). Qed.
+Proof. exact (tf_closed is_local F T Hleast). Qed.
 
 Local Abbreviation Hcl := unboxed_closed.
 
@@ -5201,7 +5349,7 @@ Lemma rw_sound_arbitrary (fuel : nat) (m : rewrite_metadata)
     (rewrite_arbitrary fx ctx tenv canon fuel m t).
 Proof.
   intros Ht Hv Hsat.
-  exact (proj1 (rewrite_sound fx Hfix_boxed Hfix_fields Hfix_refine Hfix_null
+  exact (proj1 (rewrite_sound_tf fx Hfix_boxed Hfix_fields Hfix_refine Hfix_null
                   is_local F T sets tenv canon statics statics' valuation
                   valuation' loose Hcl Hleast Hlocal Hsets Henv Hfrag Halloc
                   Hst Hcopies Hwhole fuel)
@@ -5961,10 +6109,10 @@ Definition node_leaves (x : node) (fields : U.unboxed_fields)
       (unboxed_field_paths Value (U.Unboxed fields))
   end.
 
-(* [rewrite_unboxed_result_type_sound_in] of the unboxed fields of a node
+(* [rewrite_unboxed_result_type_sound_in_tf] of the unboxed fields of a node
    [x], the types of the leaves written as [rewrite_unboxed_result_type]
    writes them of the node of a variable. *)
-Lemma rewrite_unboxed_result_type_sound_at (x : node) (type_var : variable)
+Lemma rewrite_unboxed_result_type_sound_at_tf (x : node) (type_var : variable)
     (fields : U.unboxed_fields) (v v_mid : value) (ws : list value) :
   Keyed.lookup node_eqb x unboxed = Some fields ->
   lookup type_var valuation = Some v ->
@@ -6063,7 +6211,7 @@ Proof.
   - exact Hws.
 Qed.
 
-Lemma rewrite_unboxed_result_type_sound_in (code_var type_var : variable)
+Lemma rewrite_unboxed_result_type_sound_in_tf (code_var type_var : variable)
     (fields : U.unboxed_fields) (v v_mid : value) (ws : list value) :
   Keyed.lookup node_eqb (Node_variable code_var) unboxed = Some fields ->
   lookup type_var valuation = Some v ->
@@ -6072,10 +6220,26 @@ Lemma rewrite_unboxed_result_type_sound_in (code_var type_var : variable)
   Forall2 (type_satisfied statics' valuation') ws
     (rewrite_unboxed_result_type fx ctx tenv cm canon code_var type_var
        fields).
-Proof. exact (rewrite_unboxed_result_type_sound_at (Node_variable code_var)
+Proof. exact (rewrite_unboxed_result_type_sound_at_tf (Node_variable code_var)
                 type_var fields v v_mid ws). Qed.
 
 End Unboxed_sound.
+
+(* The two lemmas of the section [Unboxed_sound] that other files use, of
+   a least solution. *)
+Definition rewrite_unboxed_result_type_sound_at fx Hb Hal Hr Hn is_local F
+    T sets tenv canon statics statics' valuation valuation' loose
+    dominated to_unbox e (Hleast : least_either is_local F T) :=
+  rewrite_unboxed_result_type_sound_at_tf fx Hb Hal Hr Hn is_local F T sets
+    tenv canon statics statics' valuation valuation' loose dominated
+    to_unbox e (types_facts_of_least is_local F T Hleast).
+
+Definition rewrite_unboxed_result_type_sound_in fx Hb Hal Hr Hn is_local F
+    T sets tenv canon statics statics' valuation valuation' loose
+    dominated to_unbox e (Hleast : least_either is_local F T) :=
+  rewrite_unboxed_result_type_sound_in_tf fx Hb Hal Hr Hn is_local F T sets
+    tenv canon statics statics' valuation valuation' loose dominated
+    to_unbox e (types_facts_of_least is_local F T Hleast).
 
 (* [unboxed_values] is the relation of the simulation of the unboxing. *)
 Lemma unboxed_values_fields_vals (fields : U.unboxed_fields) (w : value)
@@ -7476,7 +7640,7 @@ Variable is_local : field -> bool.
 Variable F : facts.
 Variable T : tables.
 Variable sets : list set_of_closures.
-Hypothesis Hleast : least_either is_local F T.
+Hypothesis Hleast : types_facts is_local F T.
 
 Local Abbreviation ctx := (plain_context is_local F T sets).
 Local Abbreviation G := (graph_of_facts F).
@@ -7660,7 +7824,7 @@ Qed.
 Lemma field_used_top_used (c : node) (f : field) :
   field_used_top ctx c f = true -> s_field_used sol c f = true.
 Proof.
-  intros Htop. pose proof (least_closed_tables is_local F T Hleast) as Hc.
+  intros Htop. pose proof (tf_closed is_local F T Hleast) as Hc.
   unfold field_used_top in Htop. cbn [plain_context rc_is_local] in Htop.
   apply andb_true_iff in Htop as [Hne Htop].
   destruct (constructors_of ctx c f) as [ | from l] eqn:E;
@@ -7696,7 +7860,7 @@ Qed.
 Lemma field_used_as_used (c y : node) (f : field) :
   y ∈ field_used_as ctx c f -> s_field_used sol c f = true.
 Proof.
-  intros Hy. pose proof (least_closed_tables is_local F T Hleast) as Hc.
+  intros Hy. pose proof (tf_closed is_local F T Hleast) as Hc.
   unfold field_used_as in Hy.
   destruct (constructors_of ctx c f) as [ | from l] eqn:E; [ destruct Hy | ].
   assert (Hcons : g_constructor G c f from).
@@ -7769,7 +7933,7 @@ Proof.
 Qed.
 
 (* A field of it is used by a closure of [cl]. *)
-Lemma gfoc_used (cl : list node) (f : field) (use : U.field_use) :
+Lemma gfoc_used_tf (cl : list node) (f : field) (use : U.field_use) :
   (f, use) ∈ U.get_fields_of_constructors F T is_local cl ->
   ∃ c : node, c ∈ cl ∧ s_field_used sol c f = true.
 Proof.
@@ -7842,7 +8006,7 @@ Lemma gfoc_metadata_at (cl : list node) (a from : node) (f : field)
   metadata_at sol (pattern_metadata ctx (get_single_field_source ctx a f) use)
     from.
 Proof.
-  intros Hcl Ha Hin. pose proof (least_closed_tables is_local F T Hleast) as Hc.
+  intros Hcl Ha Hin. pose proof (tf_closed is_local F T Hleast) as Hc.
   pose proof (get_single_field_source_spec ctx a f) as Hs.
   cbn [plain_context rc_tables rc_facts] in Hs.
   destruct (gfoc_spec cl f use Hin) as [_ Hu].
@@ -7857,7 +8021,7 @@ Proof.
     exact (Hone b Hsrc Hhb).
   - destruct use as [ | flow_to].
     + destruct Hu as (c & Hcin & Htop).
-      pose proof (field_used_top_any_usage is_local F T Hleast sets c from f
+      pose proof (tf_field_used_top_any_usage is_local F T Hleast sets c from f
                     Htop (Hcl c Hcin)) as Hafrom.
       intros b Hb _. destruct Hb as (_ & _ & _ & Hau & _).
       cbn [describes]. exact (Hau Hafrom).
@@ -7866,7 +8030,7 @@ Proof.
       destruct (s_any_usage sol b) eqn:Hab; [ left; reflexivity | right ].
       intros z Hz. apply get_direct_usages_iff in Hz as (y & Hy & Hyz & Hhz).
       destruct (proj1 (Hys y) Hy) as (c & Hcin & Hyc).
-      destruct (field_used_as_alias is_local F T Hleast sets c from y f Hyc
+      destruct (tf_field_used_as_alias is_local F T Hleast sets c from y f Hyc
                   (Hcl c Hcin) (Hnot c Hcin)) as (Hhy & Hnay & Halias).
       destruct Hb as (_ & _ & _ & Hau_n & Hus_n).
       assert (Hnaf : s_any_usage sol from = false).
@@ -7891,7 +8055,7 @@ Lemma gfoc_level (dominated : list (node * node)) (to_unbox : list node)
   level_ok F T dominated to_unbox e from s (get_direct_usages ctx flow_to).
 Proof.
   intros Hcl Ha Hhf Hsrc Hin Hall.
-  pose proof (least_closed_tables is_local F T Hleast) as Hc.
+  pose proof (tf_closed is_local F T Hleast) as Hc.
   pose proof (get_single_field_source_spec ctx a f) as Hs.
   rewrite Hsrc in Hs. cbn [plain_context rc_tables rc_facts] in Hs.
   destruct (Hs from (Hcl a Ha)) as [Hnas Hone].
@@ -7902,7 +8066,7 @@ Proof.
   - destruct (s_any_usage sol from) eqn:Haf; [ left; reflexivity | right ].
     intros z Hz. apply get_direct_usages_iff in Hz as (y & Hy & Hyz & _).
     destruct (proj1 (Hys y) Hy) as (c & Hcin & Hyc).
-    destruct (field_used_as_alias is_local F T Hleast sets c from y f Hyc
+    destruct (tf_field_used_as_alias is_local F T Hleast sets c from y f Hyc
                 (Hcl c Hcin) (Hnot c Hcin)) as (_ & Hnay & Halias).
     exact (usages_alias _ _ _ Hc y from z Hyz Hnay Halias Haf).
   - intros z Hz. apply get_direct_usages_iff in Hz as (_ & _ & _ & Hhz).
@@ -7915,6 +8079,11 @@ Proof.
 Qed.
 
 End Constructor_fields.
+
+(* [gfoc_used] of a least solution. *)
+Definition gfoc_used is_local F T sets
+    (Hleast : least_either is_local F T) :=
+  gfoc_used_tf is_local F T sets (types_facts_of_least is_local F T Hleast).
 
 (* What the leaves of the closure types ask of a representation, of the
    closures [cl] of its set: some field of it is read from them, if it has
@@ -8446,7 +8615,7 @@ Hypothesis HRC : ∀ (v : value) (n : node) (v' : value),
   RC v n v' -> rebuilt_static_changed_step G sol reprs RC v n v'.
 Local Abbreviation cm := (U.bound_code_my_closures e).
 
-Hypothesis Hleast : least_either is_local F T.
+Hypothesis Hleast : types_facts is_local F T.
 Hypothesis Hlocal : is_local_slots_only is_local.
 Hypothesis Hkinds : block_fields_of_one_kind G.
 Hypothesis Henv : typing_env_satisfied_strictly statics valuation tenv.
@@ -8766,7 +8935,7 @@ Hypothesis HRC : ∀ (v : value) (n : node) (v' : value),
   RC v n v' -> rebuilt_static_changed_step G sol reprs RC v n v'.
 
 Hypothesis Hc : closed is_local G sol.
-Hypothesis Hleast : least_either is_local F T.
+Hypothesis Hleast : types_facts is_local F T.
 Hypothesis Hlocal : is_local_slots_only is_local.
 Hypothesis Hsets : sets_of_graph G sets.
 Hypothesis Henv : typing_env_satisfied_strictly statics valuation tenv.
@@ -9865,7 +10034,7 @@ Proof.
         as Hceq.
       rewrite Hs in Hceq. discriminate Hceq.
 Qed.
-(* [closure_sound], with changes, of a closure that does not change. *)
+(* [closure_sound_tf], with changes, of a closure that does not change. *)
 Lemma closure_sound_u (rw : rewrite_metadata -> flambda_type -> flambda_type)
     (m : rewrite_metadata) (t : flambda_type) (v v' : value)
     (spec : closure_rewrite) :
@@ -9943,7 +10112,7 @@ Proof.
               Hrule)
     as (mbl0 & mbl & local_sets & first & rest & vsr & fsr
         & Hr & Hmem & Hf & Hspec).
-  pose proof (refine_keeps fx Hfix_refine is_local F T sets Hleast m slot _
+  pose proof (refine_keeps_tf fx Hfix_refine is_local F T sets Hleast m slot _
                 mbl0 S0 (sites slot) Hm Hdesc Hself HS0 Hat_slot HS0slot
                 Hcodes) as HS0loc.
   pose proof HS0loc as HS0ref.
@@ -9987,7 +10156,7 @@ Proof.
     destruct (follow_field_for_set_cases ctx nodes0 w) as [Hal | Huse];
       [ rewrite Hal; discriminate | ].
     destruct (Hheld w x Hx Huse) as (from & x' & Hsh & Hhsf & _).
-    exact (follow_field_for_set_some is_local F T Hleast sets nodes0 w from
+    exact (tf_follow_field_for_set_some is_local F T Hleast sets nodes0 w from
              (Hnodes_held w from Hsh) Hhsf). }
   assert (He0 : slots_of_local_set ctx (domain vsts) (domain cts) S0
                 = Some (vsl, fsl)).
@@ -10019,7 +10188,7 @@ Proof.
     split; [ exact Hty | split; [ exact Hx | split; [ exact Hx' | ] ] ].
     split; [ exact Hrv | ].
     intros a Ha Hha. apply Hdm.
-    exact (follow_field_for_set_at is_local F T Hleast sets nodes0 w from m0
+    exact (tf_follow_field_for_set_at is_local F T Hleast sets nodes0 w from m0
              (Hnodes_held w from Hsh) Hfol a Ha Hha). }
   (* The function slots of the rewritten type. *)
   assert (Hfs_kept :
@@ -10298,7 +10467,7 @@ Qed.
 
 (* A value slot read from the closures of the set is used: they hold it
    at one node, where the rebuild has it. *)
-Lemma slot_read (w : value_slot) (use : U.field_use) (x : value) :
+Lemma slot_read_tf (w : value_slot) (use : U.field_use) (x : value) :
   (Field_value_slot w, use) ∈ reads -> lookup w vs = Some x ->
   ∃ (from : node) (x' : value),
     (∀ c : node, c ∈ cl -> g_constructor G c (Field_value_slot w) from)
@@ -10306,7 +10475,7 @@ Lemma slot_read (w : value_slot) (use : U.field_use) (x : value) :
     ∧ lookup w vs_mid = Some x' ∧ RC x from x'.
 Proof.
   intros Hin Hx.
-  destruct (gfoc_used is_local F T sets Hleast cl _ use Hin)
+  destruct (gfoc_used_tf is_local F T sets Hleast cl _ use Hin)
     as (c & Hcin & Hfu).
   apply Hcl in Hcin as (g & Hg & ->).
   destruct (proj1 (is_bound_lookup g fdecls) Hg) as [idg Hlg].
@@ -10344,7 +10513,8 @@ Proof.
   destruct (lookup w vsts) as [ty | ] eqn:Hty;
     [ | exact (Hrwu _ Value x' Hk) ].
   destruct (proj1 (is_bound_lookup w vs) (Hvb w ty Hty)) as [x Hx].
-  destruct (slot_read w use x Hin Hx) as (from & x'' & Hheld & Hhu & Hlx & Hrv).
+  destruct (slot_read_tf w use x Hin Hx)
+    as (from & x'' & Hheld & Hhu & Hlx & Hrv).
   rewrite Hx' in Hlx. injection Hlx as <-.
   apply (Hrw _ ty x x' (Hvsf w ty (lookup_in _ _ _ Hty)));
     [ | exact (Hvsat w ty x Hty Hx) ].
@@ -10413,7 +10583,8 @@ Proof.
     - exact (IH _ Hp'). }
   clear Hp.
   destruct (lookup w vs) as [y | ] eqn:Hy.
-  - destruct (slot_read w _ y Hin Hy) as (from & y' & Hheld & Hhu & Hly & Hrv).
+  - destruct (slot_read_tf w _ y Hin Hy)
+      as (from & y' & Hheld & Hhu & Hly & Hrv).
     rewrite Hym in Hly. injection Hly as <-.
     assert (Hty : ty_ok tenv statics valuation loose y
                     (destructure_field (Field_value_slot w)
@@ -10952,7 +11123,7 @@ Proof.
     { intros p Hp. apply in_map_iff in Hp as (g & <- & Hg). cbn [fst].
       apply HS0b. rewrite <- among_domain. apply Hidx_f.
       apply (proj1 (all_among _ _) Hcl). apply among_In. exact Hg. }
-    pose proof (refine_keeps fx Hfix_refine is_local F T sets Hleast m slot0
+    pose proof (refine_keeps_tf fx Hfix_refine is_local F T sets Hleast m slot0
                   _ mb0 S0 (sites slot0) Hm Hdesc Hself HS0 Hat_slot
                   (HS0b slot0 Hslot_b) Hcodes) as Hk.
     assert (Hk' : S0 ∈ fst (refine_sets_of_closures fx ctxu m slot0
@@ -11255,7 +11426,7 @@ Proof.
   { intros p Hp. apply in_map_iff in Hp as (g & <- & Hg). cbn [fst].
     apply HS0b. rewrite <- among_domain. apply Hidx_f.
     apply (proj1 (all_among _ _) Hcl). apply among_In. exact Hg. }
-  pose proof (refine_keeps fx Hfix_refine is_local F T sets Hleast m slot0
+  pose proof (refine_keeps_tf fx Hfix_refine is_local F T sets Hleast m slot0
                 _ Must_be_local S0 (sites slot0) Hm Hdesc Hself HS0 Hat_slot
                 (HS0b slot0 Hslot_b) Hcodes) as Hk.
   pose proof (Hunch slot0 am0 fts cts vsts ft Must_be_local S0 slot0 c code
@@ -11331,6 +11502,12 @@ Qed.
 
 End Changed_sound.
 
+(* [slot_read] of a least solution. *)
+Definition slot_read is_local F T sets RC
+    (Hleast : least_either is_local F T) :=
+  slot_read_tf is_local F T sets RC
+    (types_facts_of_least is_local F T Hleast).
+
 (* The static environments of the section [Changed_sound], for the two
    relations. [rebuilt_changed] relates no symbol whose allocation
    changes. *)
@@ -11398,8 +11575,8 @@ Proof.
   intros is_local F T sets dominated to_unbox tcr e tenv canon statics
     statics' valuation valuation' fuel m t n v v' Hleast Hlocal Hsets Henv
     Hfrag Halloc Hst Hwhole Hcopies Hreprs Hnoslots Ht Hrv Hat Hsat.
-  assert (Hle : least_either is_local F T) by (left; exact Hleast).
-  pose proof (least_closed_tables is_local F T Hle) as Hc.
+  pose proof (types_facts_of_least is_local F T (or_introl Hleast)) as Hle.
+  pose proof (tf_closed is_local F T Hle) as Hc.
   exact (proj1 (rewrite_sound_u all_fixes eq_refl (or_introl eq_refl) eq_refl
                   eq_refl is_local F T sets tenv canon statics statics'
                   valuation valuation' true _ _ _
@@ -11421,8 +11598,8 @@ Proof.
   intros is_local F T sets dominated to_unbox tcr e tenv canon statics
     statics' valuation valuation' fuel m t n v v' Hleast Hlocal Hsets Henv
     Hfrag Halloc Hst Hwhole Hcopies Hreprs Hnoslots Ht Hrv Hat Hsat.
-  assert (Hle : least_either is_local F T) by (left; exact Hleast).
-  pose proof (least_closed_tables is_local F T Hle) as Hc.
+  pose proof (types_facts_of_least is_local F T (or_introl Hleast)) as Hle.
+  pose proof (tf_closed is_local F T Hle) as Hc.
   exact (proj1 (rewrite_sound_u landed_fixes eq_refl (or_intror eq_refl) eq_refl
                   eq_refl is_local F T sets tenv canon statics statics'
                   valuation valuation' true _ _ _
@@ -11601,8 +11778,8 @@ Proof.
     statics' valuation valuation' fuel m t n v v_mid v' Hleast Hlocal Hsets
     Henv Hfrag Halloc Hst Hwhole Hcopies Hunst Hreprs Hnoslots Ht Hcis Hrv
     Hat Hch Hsat.
-  assert (Hle : least_either is_local F T) by (left; exact Hleast).
-  pose proof (least_closed_tables is_local F T Hle) as Hc.
+  pose proof (types_facts_of_least is_local F T (or_introl Hleast)) as Hle.
+  pose proof (tf_closed is_local F T Hle) as Hc.
   exact (rewrite_stored_type_sound is_local F T sets dominated to_unbox tcr e
            tenv canon statics statics' valuation valuation' fuel m t n v v'
            Hleast Hlocal Hsets Henv Hfrag Halloc
@@ -11620,8 +11797,8 @@ Proof.
     statics' valuation valuation' fuel m t n v v_mid v' Hleast Hlocal Hsets
     Henv Hfrag Halloc Hst Hwhole Hcopies Hunst Hreprs Hnoslots Ht Hcis Hrv
     Hat Hch Hsat.
-  assert (Hle : least_either is_local F T) by (left; exact Hleast).
-  pose proof (least_closed_tables is_local F T Hle) as Hc.
+  pose proof (types_facts_of_least is_local F T (or_introl Hleast)) as Hle.
+  pose proof (tf_closed is_local F T Hle) as Hc.
   exact (rewrite_stored_type_sound_landed is_local F T sets dominated to_unbox
            tcr e tenv canon statics statics' valuation valuation' fuel m t n v
            v' Hleast Hlocal Hsets Henv Hfrag Halloc
@@ -11769,7 +11946,7 @@ Qed.
 Lemma unit_reprs_leaves_ok (is_local : field -> bool) (F : facts)
     (T : tables) (dominated : list (node * node)) (to_unbox tcr : list node)
     (e : expr) :
-  least_either is_local F T ->
+  types_facts is_local F T ->
   block_fields_of_one_kind (graph_of_facts F) ->
   function_slots_mutual (graph_of_facts F) ->
   U.check_dominated T dominated = true ->
@@ -11781,7 +11958,7 @@ Lemma unit_reprs_leaves_ok (is_local : field -> bool) (F : facts)
 Proof.
   intros Hleast Hkinds Hmut Hdomc Huses fdecls sites slot id r cl Hl Hsites
     Hlr Hcl.
-  pose proof (least_closed_tables is_local F T Hleast) as Hc.
+  pose proof (tf_closed is_local F T Hleast) as Hc.
   apply (keyed_lookup_in node_eqb node_eqb_decides) in Hlr.
   unfold U.unit_changed_representations in Hlr.
   destruct (changed_representations_in F T _ dominated to_unbox is_local tcr
@@ -11888,8 +12065,8 @@ Proof.
     statics' valuation valuation' fuel m t n v v' Hleast Hlocal Hsets Hkinds
     Hmut Henv Hfrag Halloc Hst Hwhole Hcopies Hdomc Huses Hreprs Ht Hrv Hat
     Hsat.
-  assert (Hle : least_either is_local F T) by (left; exact Hleast).
-  pose proof (least_closed_tables is_local F T Hle) as Hc.
+  pose proof (types_facts_of_least is_local F T (or_introl Hleast)) as Hle.
+  pose proof (tf_closed is_local F T Hle) as Hc.
   exact (proj1 (rewrite_sound_u all_fixes eq_refl (or_introl eq_refl) eq_refl
                   eq_refl is_local F T sets tenv canon statics statics'
                   valuation valuation' true _ _ _
@@ -11914,8 +12091,8 @@ Proof.
     statics' valuation valuation' fuel m t n v v' Hleast Hlocal Hsets Hkinds
     Hmut Henv Hfrag Halloc Hst Hwhole Hcopies Hdomc Huses Hreprs Ht Hrv Hat
     Hsat.
-  assert (Hle : least_either is_local F T) by (left; exact Hleast).
-  pose proof (least_closed_tables is_local F T Hle) as Hc.
+  pose proof (types_facts_of_least is_local F T (or_introl Hleast)) as Hle.
+  pose proof (tf_closed is_local F T Hle) as Hc.
   exact (proj1 (rewrite_sound_u landed_fixes eq_refl (or_intror eq_refl) eq_refl
                   eq_refl is_local F T sets tenv canon statics statics'
                   valuation valuation' true _ _ _
@@ -11945,7 +12122,7 @@ Lemma static_type_sound_gen (fx : fixes) (Hfb : fix_boxed fx = true)
     (cm : finite_map variable) (reprs : list (node * U.closure_repr))
     (fuel : nat) (m : rewrite_metadata) (t : flambda_type) (n : node)
     (v v' : value) :
-  least_solution is_local F T -> is_local_slots_only is_local ->
+  types_facts is_local F T -> is_local_slots_only is_local ->
   sets_of_graph (graph_of_facts F) sets ->
   typing_env_satisfied_strictly statics valuation tenv ->
   env_in_fragment_with true valuation tenv ->
@@ -11966,10 +12143,9 @@ Lemma static_type_sound_gen (fx : fixes) (Hfb : fix_boxed fx = true)
        (Rewrite_context F T is_local sets (map fst reprs)) tenv canon cm reprs
        fuel m t).
 Proof.
-  intros Hleast Hlocal Hsets Henv Hfrag Halloc Hst Hwhole Hcopies Hreprs
+  intros Hle Hlocal Hsets Henv Hfrag Halloc Hst Hwhole Hcopies Hreprs
     Hleaves Ht Hrv Hat Hsat.
-  assert (Hle : least_either is_local F T) by (left; exact Hleast).
-  pose proof (least_closed_tables is_local F T Hle) as Hc.
+  pose proof (tf_closed is_local F T Hle) as Hc.
   exact (proj1 (rewrite_sound_u fx Hfb Hff Hfr Hfn is_local F T sets tenv
                   canon statics statics' valuation valuation' true cm reprs _
                   (rebuilt_static_changed_unfold _ _ _) Hc Hle Hlocal Hsets
@@ -11992,6 +12168,7 @@ Proof.
            eq_refl is_local F T sets tenv canon statics statics' valuation
            valuation' _ _ fuel m t n v v');
     try assumption.
+  { exact (types_facts_of_least _ _ _ (or_introl Hleast)). }
   exact (reprs_leaves_ok_of_no_slots is_local F T _ _ Hnoslots).
 Qed.
 
@@ -12005,6 +12182,7 @@ Proof.
            eq_refl eq_refl is_local F T sets tenv canon statics statics'
            valuation valuation' _ _ fuel m t n v v');
     try assumption.
+  { exact (types_facts_of_least _ _ _ (or_introl Hleast)). }
   exact (reprs_leaves_ok_of_no_slots is_local F T _ _ Hnoslots).
 Qed.
 
@@ -12019,9 +12197,10 @@ Proof.
            eq_refl is_local F T sets tenv canon statics statics' valuation
            valuation' _ _ fuel m t n v v');
     try assumption.
+  { exact (types_facts_of_least _ _ _ (or_introl Hleast)). }
   apply (unit_reprs_leaves_ok is_local F T dominated to_unbox tcr e);
     try assumption.
-  left. exact Hleast.
+  exact (types_facts_of_least _ _ _ (or_introl Hleast)).
 Qed.
 
 Theorem rewrite_static_type_sound_slots_landed :
@@ -12035,9 +12214,10 @@ Proof.
            eq_refl eq_refl is_local F T sets tenv canon statics statics'
            valuation valuation' _ _ fuel m t n v v');
     try assumption.
+  { exact (types_facts_of_least _ _ _ (or_introl Hleast)). }
   apply (unit_reprs_leaves_ok is_local F T dominated to_unbox tcr e);
     try assumption.
-  left. exact Hleast.
+  exact (types_facts_of_least _ _ _ (or_introl Hleast)).
 Qed.
 
 (* The statements with [changed_unstored], as corollaries. *)
@@ -12048,8 +12228,8 @@ Proof.
     statics' valuation valuation' fuel m t n v v_mid v' Hleast Hlocal Hsets
     Hkinds Hmut Henv Hfrag Halloc Hst Hwhole Hcopies Hdomc Huses Hunst Hreprs
     Ht Hcis Hrv Hat Hch Hsat.
-  assert (Hle : least_either is_local F T) by (left; exact Hleast).
-  pose proof (least_closed_tables is_local F T Hle) as Hc.
+  pose proof (types_facts_of_least is_local F T (or_introl Hleast)) as Hle.
+  pose proof (tf_closed is_local F T Hle) as Hc.
   exact (rewrite_stored_type_sound_slots is_local F T sets dominated to_unbox
            tcr e tenv canon statics statics' valuation valuation' fuel m t n v
            v' Hleast Hlocal Hsets Hkinds Hmut Henv Hfrag Halloc
@@ -12068,8 +12248,8 @@ Proof.
     statics' valuation valuation' fuel m t n v v_mid v' Hleast Hlocal Hsets
     Hkinds Hmut Henv Hfrag Halloc Hst Hwhole Hcopies Hdomc Huses Hunst Hreprs
     Ht Hcis Hrv Hat Hch Hsat.
-  assert (Hle : least_either is_local F T) by (left; exact Hleast).
-  pose proof (least_closed_tables is_local F T Hle) as Hc.
+  pose proof (types_facts_of_least is_local F T (or_introl Hleast)) as Hle.
+  pose proof (tf_closed is_local F T Hle) as Hc.
   exact (rewrite_stored_type_sound_slots_landed is_local F T sets dominated
            to_unbox tcr e tenv canon statics statics' valuation valuation' fuel
            m t n v v' Hleast Hlocal Hsets Hkinds Hmut Henv Hfrag Halloc
@@ -12227,7 +12407,8 @@ Variable T : tables.
 Variable sets : list set_of_closures.
 Variables statics statics' : static_env.
 
-Hypothesis Hleast : least_solution is_local F T.
+Hypothesis Hc :
+  closed is_local (graph_of_facts F) (solution_of_tables T).
 Hypothesis Hlocal : is_local_slots_only is_local.
 
 Local Abbreviation G := (graph_of_facts F).
@@ -12301,7 +12482,7 @@ Hypothesis HS_block :
       ∧ fields_rebuilt (field_R (Node_symbol s)) 0 fields fields'.
 
 Lemma subkinds_closed : closed is_local G sol.
-Proof. exact (least_closed_tables is_local F T (or_introl Hleast)). Qed.
+Proof. exact Hc. Qed.
 
 Lemma block_not_local (i : nat) (k : flambda_kind) :
   is_local (Field_block i k) = false.
@@ -12643,7 +12824,8 @@ Variable is_local : field -> bool.
 Variable F : facts.
 Variable T : tables.
 
-Hypothesis Hleast : least_solution is_local F T.
+Hypothesis Hc :
+  closed is_local (graph_of_facts F) (solution_of_tables T).
 Hypothesis Hlocal : is_local_slots_only is_local.
 
 Local Abbreviation G := (graph_of_facts F).
@@ -12686,7 +12868,7 @@ Proof.
   - destruct Hv as (elements' & Heq). discriminate Heq.
   - destruct Hv as (a & bn & from & Hmay & Hhs & _ & Hcons & Heq).
     pose proof (Hmd a Hmay Hhs) as Hau. cbn [describes] in Hau.
-    rewrite (field_used_any_usage _ _ _ (subkinds_closed is_local F T Hleast)
+    rewrite (field_used_any_usage _ _ _ (subkinds_closed is_local F T Hc)
                a _ from Hcons Hau (boxed_not_local is_local Hlocal bn))
       in Heq.
     discriminate Heq.
@@ -12713,13 +12895,14 @@ Theorem rewrite_kind_with_subkind_sound :
 Proof.
   intros is_local F T sets statics statics' x [nb sk] v v' Hleast Hlocal
     Halloc Hst Hv Hat.
-  apply (subkind_sound_at is_local F T sets statics statics' Hleast Hlocal
+  pose proof (least_closed_tables is_local F T (or_introl Hleast)) as Hc.
+  apply (subkind_sound_at is_local F T sets statics statics' Hc Hlocal
            (rebuilt_value (graph_of_facts F) (solution_of_tables T)))
     with (v := v);
     [ exact (rebuilt_value_kind (graph_of_facts F) (solution_of_tables T))
     | exact (rebuilt_null F T)
     | exact (rebuilt_const F T)
-    | exact (any_usage_not_poison is_local F T Hleast Hlocal)
+    | exact (any_usage_not_poison is_local F T Hc Hlocal)
     | intros s n v'' Hs; exact Hs
     | | | | | | exact Hv | exact Hat ].
   - intros tag fields n v'' (a & fields' & Hmay & Hhs & -> & Hfr).
@@ -12751,7 +12934,8 @@ Variable F : facts.
 Variable T : tables.
 Variable sets : list set_of_closures.
 
-Hypothesis Hleast : least_solution is_local F T.
+Hypothesis Hc :
+  closed is_local (graph_of_facts F) (solution_of_tables T).
 Hypothesis Hlocal : is_local_slots_only is_local.
 Hypothesis Hexact :
   field_used_exact is_local (graph_of_facts F) (solution_of_tables T).
@@ -12800,7 +12984,7 @@ Proof.
       congruence ].
   destruct Hv as (a & bn & from & Hmay & Hhs & _ & Hcons & Heq).
   pose proof (Hmd a Hmay Hhs) as Hau. cbn [describes] in Hau.
-  rewrite (field_used_any_usage _ _ _ (subkinds_closed is_local F T Hleast)
+  rewrite (field_used_any_usage _ _ _ (subkinds_closed is_local F T Hc)
              a _ from Hcons Hau (boxed_not_local is_local Hlocal bn))
     in Heq.
   discriminate Heq.
@@ -12829,7 +13013,7 @@ Proof.
   intros _. exists from.
   split; [ exact Hcons | split; [ | exact Hunused ] ].
   intros Hu. split; [ | exact (Hused Hu) ].
-  exact (used_field_hu is_local G sol (subkinds_closed is_local F T Hleast)
+  exact (used_field_hu is_local G sol (subkinds_closed is_local F T Hc)
            Hexact _ _ _ Hu Hcons).
 Qed.
 
@@ -12857,7 +13041,7 @@ Lemma subkinds_of_context_sound (statics statics' : static_env)
 Proof.
   intros Hsrc Hboxed Hblocks Hrel Hat.
   destruct (s_has_usage sol nd) eqn:Hhu.
-  - apply (subkind_sound_at is_local F T sets statics statics' Hleast Hlocal
+  - apply (subkind_sound_at is_local F T sets statics statics' Hc Hlocal
              rel) with (v := v);
       [ intros v0 n v0' H; eapply RP.rel_kind; exact H
       | exact rel_null
@@ -12884,21 +13068,22 @@ End Subkinds_rel.
 
 (* The rebuild with types states only what holds, whatever the arguments
    of the relation of the simulation. *)
-Lemma subkinds_of_context_sound_all (is_local : field -> bool) (F : facts)
-    (T : tables) (sets : list set_of_closures)
+Lemma subkinds_of_context_sound_all_closed (is_local : field -> bool)
+    (F : facts) (T : tables) (sets : list set_of_closures)
     (code_deps : finite_map FlambdaReaperTraversal.code_dep) (e : expr) :
-  least_solution is_local F T -> is_local_slots_only is_local ->
+  closed is_local (graph_of_facts F) (solution_of_tables T) ->
+  is_local_slots_only is_local ->
   field_used_exact is_local (graph_of_facts F) (solution_of_tables T) ->
   RP.types_sound_all (graph_of_facts F) (solution_of_tables T) F
     (subkinds_of_context (plain_context is_local F T sets) code_deps e).
 Proof.
-  intros Hleast Hlocal Hexact cds keep hp b ids ff ex se cc cdeps cmds
+  intros Hc Hlocal Hexact cds keep hp b ids ff ex se cc cdeps cmds
     located.
   unfold RP.types_sound, subkinds_of_context. cbv beta iota.
   cbn [FlambdaReaperRebuild.st_rewrite]. unfold rewrite_of_context.
   intros n [nb sk] v v' statics statics' Hst Hsrc Hrel Hat.
   destruct Hst as (_ & Hblocks & Honly & _).
-  eapply (subkinds_of_context_sound is_local F T sets Hleast Hlocal Hexact);
+  eapply (subkinds_of_context_sound is_local F T sets Hc Hlocal Hexact);
     [ exact Hsrc | | | exact Hrel | exact Hat ].
   - intros s c Hl Hhu.
     destruct (Honly s _ Hl)
@@ -12911,9 +13096,15 @@ Proof.
   - intros s tag fields Hl Hhu.
     destruct (Hblocks s tag fields Hl Hhu) as (fields' & Hl' & Hf).
     exists fields'. split; [ exact Hl' | ].
-    exact (fields_rel_R is_local F T Hleast Hexact _ _ _ _ _ _ _ _ 0 fields
+    exact (fields_rel_R is_local F T Hc Hexact _ _ _ _ _ _ _ _ 0 fields
              fields' Hf).
 Qed.
+
+(* [subkinds_of_context_sound_all] of a least solution. *)
+Definition subkinds_of_context_sound_all is_local F T sets code_deps e
+    (Hleast : least_solution is_local F T) :=
+  subkinds_of_context_sound_all_closed is_local F T sets code_deps e
+    (least_closed_tables is_local F T (or_introl Hleast)).
 
 (* The code deps that the rebuild with types reads are those given. *)
 Lemma subkinds_of_context_deps (ctx : rewrite_context)

@@ -36,7 +36,14 @@
    the allocation [a0] that dominates [n]. [case_read]: so is each read
    of [field_used_as] of a closure of the set, by the rules of
    [cannot_change_representation0]. [not_unboxed_absurd]: the field is
-   then unboxed. *)
+   then unboxed. The section [Plain] reads of the solution only
+   [plain_facts], which a least solution has ([plain_facts_of_least]) and
+   so do the tables of the schedule
+   (FlambdaReaperClosuresTablesPlainScheduleProofs.v): where a local field
+   is read off a node of which a closure is a source, the case of the
+   node with any source (a stale tuple, in those tables) is that of a
+   read of [reading_field], which [cannot_change_representation0] rules
+   out as for a closure that escapes. *)
 
 From Stdlib Require Import ZArith List Bool PeanoNat Lia.
 From OxCamlStdlib Require Import OxCamlLogic OxCamlList.
@@ -77,6 +84,15 @@ Module TP.
   Abbreviation least_closed_tables := least_closed_tables (only parsing).
   Abbreviation node_eqb_decides := node_eqb_decides (only parsing).
   Abbreviation set_function_slots_in := set_function_slots_in (only parsing).
+  Abbreviation types_facts := types_facts (only parsing).
+  Abbreviation types_facts_of_least := types_facts_of_least (only parsing).
+  Abbreviation tf_closed := tf_closed (only parsing).
+  Abbreviation tf_usages_carry_sources := tf_usages_carry_sources
+    (only parsing).
+  Abbreviation tf_field_used_as_alias := tf_field_used_as_alias
+    (only parsing).
+  Abbreviation tf_field_used_top_any_usage := tf_field_used_top_any_usage
+    (only parsing).
 End TP.
 Module TTP.
   Import FlambdaReaperTypesTraversalProofs.
@@ -289,6 +305,113 @@ Qed.
 End Read_only.
 
 (* ======================================================================== *)
+(* What the proofs read of the solution                                     *)
+(* ======================================================================== *)
+
+Section Plain_facts.
+
+Variable is_local : field -> bool.
+Variable F : facts.
+Variable T : tables.
+
+Local Abbreviation G := (graph_of_facts F).
+Local Abbreviation S := (solution_of_tables T).
+
+(* What the section [Plain] reads of the solution: the facts of the
+   rewriting of types; where an alias, any source or a source of a node
+   only read into comes from; that a node with a source that has a source
+   has a source; that [reading_field] is of local fields; and that any
+   usage goes back along the sources. *)
+Definition plain_facts : Prop :=
+  TP.types_facts is_local F T
+  ∧ (∀ (y : node) (f : field) (base : node),
+       LP.read_only F y f base false ->
+       ∀ from : node,
+         s_alias S y from = true ->
+         (∃ b : node, g_constructor G b f from ∧ s_usages S b base = true)
+         ∨ (∃ bs : node,
+              s_sources S base bs = true ∧ g_constructor G bs f from)
+         ∨ (s_any_source S base = true
+            ∧ ∃ b : node,
+                s_any_usage S b = true ∧ g_constructor G b f from))
+  ∧ (∀ (y : node) (f : field) (base : node),
+       LP.read_only F y f base false ->
+       s_any_source S y = true ->
+       (∃ from : node, s_alias S y from = true ∧ s_any_source S from = true)
+       ∨ s_any_source S base = true)
+  ∧ (∀ (y : node) (f : field) (base : node),
+       LP.read_only F y f base false ->
+       ∀ s : node,
+         s_sources S y s = true ->
+         ∃ from : node, s_sources S from s = true ∧ s_alias S y from = true)
+  ∧ (∀ x s : node,
+       s_sources S x s = true -> s_has_source S s = true ->
+       s_has_source S x = true)
+  ∧ (∀ (f : field) (y : node),
+       s_reading_field S f y = true -> is_local f = true)
+  ∧ (∀ y s : node,
+       s_sources S y s = true -> s_any_usage S y = true ->
+       s_any_usage S s = true).
+
+Hypothesis Hleast : least_solution is_local F T.
+
+Local Abbreviation D := (derivable is_local G S).
+
+Local Lemma holds_of_D (a : atom) : D a -> holds S a = true.
+Proof. exact (LP.least_holds is_local F T Hleast a). Qed.
+
+Local Lemma D_of_holds (a : atom) : holds S a = true -> D a.
+Proof. exact (LP.least_derivable is_local F T Hleast a). Qed.
+
+(* A least solution has [plain_facts]: the inversions of the section
+   [Read_only], of its derivations. *)
+Lemma plain_facts_of_least : plain_facts.
+Proof.
+  pose proof (LP.least_closed is_local F T Hleast) as Hc.
+  split; [ exact (TP.types_facts_of_least is_local F T (or_introl Hleast))
+         | ].
+  split; [ | split; [ | split; [ | split; [ | split ] ] ] ].
+  - intros y f base Hro from Hal.
+    destruct (alias_into_l is_local F T y f base Hro from
+                (D_of_holds (Atom_alias y from) Hal))
+      as [(b & Hb & Hub) | [(bs & Hs & Hbs) | (Has & b & Hau & Hb)]].
+    + left. exists b. split; [ exact Hb | exact (holds_of_D _ Hub) ].
+    + right; left. exists bs.
+      split; [ exact (holds_of_D _ Hs) | exact Hbs ].
+    + right; right. split; [ exact (holds_of_D _ Has) | ].
+      exists b. split; [ exact (holds_of_D _ Hau) | exact Hb ].
+  - intros y f base Hro Has.
+    destruct (any_source_into_l is_local F T y f base Hro
+                (D_of_holds (Atom_any_source y) Has))
+      as [(from & Hal & Haf) | Hab].
+    + left. exists from.
+      split; [ exact (holds_of_D _ Hal) | exact (holds_of_D _ Haf) ].
+    + right. exact (holds_of_D _ Hab).
+  - intros y f base Hro s Hs.
+    destruct (sources_into_l is_local F T y f base Hro s
+                (D_of_holds (Atom_sources y s) Hs))
+      as (from & Hfs & Hal).
+    exists from.
+    split; [ exact (holds_of_D _ Hfs) | exact (holds_of_D _ Hal) ].
+  - intros x s Hxs. pose proof (D_of_holds (Atom_sources x s) Hxs) as Hd.
+    clear Hxs. remember (Atom_sources x s) as at0 eqn:E. revert x s E.
+    induction Hd; intros x' s' E Hs; try discriminate E;
+      injection E as <- <-.
+    + exact Hs.
+    + exact Hs.
+    + apply holds_of_D in Hd2. unfold_rels.
+      exact (has_source_alias _ _ _ Hc from to_
+               (IHHd1 from source eq_refl Hs) Hd2).
+  - intros f y Hrf. apply (D_of_holds (Atom_reading_field f y)) in Hrf.
+    inversion Hrf; subst. assumption.
+  - intros y s Hys Hy.
+    exact (LP.sources_any_usage is_local F T Hleast y s
+             (D_of_holds (Atom_sources y s) Hys) Hy).
+Qed.
+
+End Plain_facts.
+
+(* ======================================================================== *)
 (* Lists                                                                    *)
 (* ======================================================================== *)
 
@@ -353,11 +476,10 @@ Section Plain.
 Variable is_local : field -> bool.
 Variable F : facts.
 Variable T : tables.
-Hypothesis Hleast : least_solution is_local F T.
+Hypothesis Hfacts : plain_facts is_local F T.
 
 Local Abbreviation G := (graph_of_facts F).
 Local Abbreviation S := (solution_of_tables T).
-Local Abbreviation D := (derivable is_local G S).
 Local Abbreviation ctx := (Ty.plain_context is_local F T []).
 
 Variables crr0 crr1 crr cu0 cu : node -> bool.
@@ -395,7 +517,7 @@ Hypothesis Ha0 : (a0, n) ∈ dominated.
 Hypothesis Ha0u : mem_node a0 to_unbox = true.
 
 Lemma closed_S : closed is_local G S.
-Proof. exact (LP.least_closed is_local F T Hleast). Qed.
+Proof. exact (TP.tf_closed is_local F T (proj1 Hfacts)). Qed.
 
 Lemma n_dominated : US.dominated_by_allocation_point S a0 n.
 Proof.
@@ -433,19 +555,6 @@ Proof.
   rewrite Hcrr in H2. discriminate H2.
 Qed.
 
-Lemma sources_has_source (x s : node) :
-  D (Atom_sources x s) -> s_has_source S s = true -> s_has_source S x = true.
-Proof.
-  pose proof closed_S as Hc.
-  intros Hd. remember (Atom_sources x s) as at0 eqn:E. revert x s E.
-  induction Hd; intros x' s' E Hs; try discriminate E; injection E as <- <-.
-  - exact Hs.
-  - exact Hs.
-  - apply (LP.least_holds is_local F T Hleast) in Hd2. unfold_rels.
-    exact (has_source_alias _ _ _ Hc from to_
-             (IHHd1 from source eq_refl Hs) Hd2).
-Qed.
-
 (* A node that holds [n] alone at [w]. *)
 Definition holds_n (s : node) : Prop :=
   ∀ b, g_constructor G s (Field_value_slot w) b -> b = n.
@@ -457,15 +566,15 @@ Lemma read_aliases (y u : node) :
   LP.read_only F y (Field_value_slot w) u false ->
   s_any_source S u = false ->
   (∀ s, s_sources S u s = true -> s_has_source S s = true -> holds_n s) ->
-  ∀ from, D (Atom_alias y from) -> from = n ∨ s_has_source S from = false.
+  ∀ from, s_alias S y from = true -> from = n ∨ s_has_source S from = false.
 Proof.
-  intros Hro Hu Hsrc from Hd.
+  intros Hro Hu Hsrc from Hal.
   pose proof closed_S as Hc.
+  pose proof Hfacts as Hpf. destruct Hpf as (Htf & Hinto & _).
   destruct (s_has_source S from) eqn:Hhf; [ left | right; reflexivity ].
-  destruct (alias_into_l is_local F T y _ u Hro from Hd)
+  destruct (Hinto y _ u Hro from Hal)
     as [(b & Hb & Hub) | [(bs & Hs & Hbs) | (Hany & _)]].
-  - apply (LP.least_holds is_local F T Hleast) in Hub. cbn [holds] in Hub.
-    destruct (TP.usages_carry_sources is_local F T (or_introl Hleast) b u Hub)
+  - destruct (TP.tf_usages_carry_sources is_local F T Htf b u Hub)
       as [Hus Hua].
     destruct (s_any_source S b) eqn:Hab;
       [ rewrite (Hua eq_refl) in Hu; discriminate Hu | ].
@@ -474,11 +583,9 @@ Proof.
                                                discriminate Hu ].
     exact (Hsrc b Hub' (has_source_constructor _ _ _ Hc from _ b Hhf Hb)
              from Hb).
-  - apply (LP.least_holds is_local F T Hleast) in Hs. cbn [holds] in Hs.
-    exact (Hsrc bs Hs (has_source_constructor _ _ _ Hc from _ bs Hhf Hbs)
+  - exact (Hsrc bs Hs (has_source_constructor _ _ _ Hc from _ bs Hhf Hbs)
              from Hbs).
-  - apply (LP.least_holds is_local F T Hleast) in Hany. cbn [holds] in Hany.
-    rewrite Hany in Hu. discriminate Hu.
+  - rewrite Hany in Hu. discriminate Hu.
 Qed.
 
 (* Such a read, an alias of [n], is dominated by [a0]. *)
@@ -486,39 +593,32 @@ Lemma read_dominated (y u : node) :
   LP.read_only F y (Field_value_slot w) u false ->
   s_any_source S u = false ->
   (∀ s, s_sources S u s = true -> s_has_source S s = true -> holds_n s) ->
-  D (Atom_alias y n) ->
+  s_alias S y n = true ->
   mem_pair a0 y dominated = true.
 Proof.
   intros Hro Hu Hsrc Hyn.
   pose proof closed_S as Hc.
   pose proof n_no_any_source as Hnany.
+  pose proof Hfacts as Hpf. destruct Hpf as (_ & _ & Hasi & Hsi & Hshs & _).
   destruct n_dominated as (Hna0 & Hha0 & Hnm).
   pose proof (read_aliases y u Hro Hu Hsrc) as Hk.
   assert (Hyany : s_any_source S y = false).
   { destruct (s_any_source S y) eqn:E; [ exfalso | reflexivity ].
-    apply (LP.least_derivable is_local F T Hleast (Atom_any_source y)) in E.
-    destruct (any_source_into_l is_local F T y _ u Hro E)
-      as [(from & Hal & Haf) | Hau].
-    - apply (LP.least_holds is_local F T Hleast) in Haf. cbn [holds] in Haf.
-      destruct (Hk from Hal) as [-> | Hns];
+    destruct (Hasi y _ u Hro E) as [(from & Hal & Haf) | Hau].
+    - destruct (Hk from Hal) as [-> | Hns];
         [ rewrite Haf in Hnany; discriminate Hnany | ].
       rewrite (has_source_any _ _ _ Hc from Haf) in Hns. discriminate Hns.
-    - apply (LP.least_holds is_local F T Hleast) in Hau. cbn [holds] in Hau.
-      rewrite Hau in Hu. discriminate Hu. }
+    - rewrite Hau in Hu. discriminate Hu. }
   apply (proj2 (UP.check_dominated_sound T dominated Hdom a0 y)).
   split; [ | split; [ exact Hha0 | ] ].
-  - apply (LP.least_holds is_local F T Hleast) in Hyn. cbn [holds] in Hyn.
-    exact (sources_alias _ _ _ Hc n y a0 Hna0 Hnany Hyn Hyany).
+  - exact (sources_alias _ _ _ Hc n y a0 Hna0 Hnany Hyn Hyany).
   - assert (Hone : ∀ s, s_sources S y s = true -> s_has_source S s = true ->
                      s = a0).
     { intros s Hs Hhs.
-      apply (LP.least_derivable is_local F T Hleast (Atom_sources y s)) in Hs.
-      destruct (sources_into_l is_local F T y _ u Hro s Hs)
-        as (from & Hfs & Hal).
-      pose proof (sources_has_source from s Hfs Hhs) as Hhf.
+      destruct (Hsi y _ u Hro s Hs) as (from & Hfs & Hal).
+      pose proof (Hshs from s Hfs Hhs) as Hhf.
       destruct (Hk from Hal) as [-> | Hns];
         [ | rewrite Hhf in Hns; discriminate Hns ].
-      apply (LP.least_holds is_local F T Hleast) in Hfs. cbn [holds] in Hfs.
       destruct (node_eq_dec s a0) as [ | Hne]; [ assumption | exfalso ].
       apply Hnm. right. exists s, a0. auto. }
     intros [Hya | (s1 & s2 & Hs1 & Hh1 & Hs2 & Hh2 & Hne)];
@@ -573,13 +673,13 @@ Lemma case_read (c y : node) :
 Proof.
   intros Hc Hy Htop.
   pose proof closed_S as Hc0.
+  pose proof Hfacts as Hpf. destruct Hpf as (Htf & _ & _ & _ & _ & Hrfl & _).
   destruct (Hcl c Hc) as [Hcn (g & Hg)].
   assert (Hcons : g_constructor G c (Field_value_slot w) n)
     by (apply Hcn; reflexivity).
-  destruct (TP.field_used_as_alias is_local F T (or_introl Hleast) [] c n y
+  destruct (TP.tf_field_used_as_alias is_local F T Htf [] c n y
               _ Hy Hcons Htop)
     as (Hhu & _ & Hal).
-  apply (LP.least_derivable is_local F T Hleast (Atom_alias y n)) in Hal.
   pose proof (closure_not_crr0 c Hc) as Hcrr0.
   assert (Hhc : s_has_source S c = true)
     by exact (has_source_function_slot _ _ _ Hc0 x0 _ c Hg eq_refl).
@@ -600,18 +700,24 @@ Proof.
         in Hcrr0.
       discriminate Hcrr0.
   - exfalso.
-    assert (Hloc : is_local (Field_value_slot w) = true).
-    { apply (LP.least_derivable is_local F T Hleast
-               (Atom_reading_field _ y)) in Hrf.
-      inversion Hrf; subst. assumption. }
+    pose proof (Hrfl _ y Hrf) as Hloc.
     rewrite (US.crr0_local_reading _ _ _ _ _ _ _ _ _ _ _ Hclosed c _ n y Hau
                Hloc Hrf Hcons)
       in Hcrr0.
     discriminate Hcrr0.
   - pose proof (Hread y u Hacc) as Hro.
-    apply (read_dominated y u Hro); [ | | exact Hal ].
-    + exact (TP.sources_not_any is_local F T (or_introl Hleast) u c Hsu).
-    + intros s Hs Hhs.
+    destruct (s_any_source S u) eqn:Hua.
+    + (* The local field is read off a node with any source: the read is
+         of [reading_field], and the set would not change its
+         representation. *)
+      exfalso.
+      pose proof (reading_field_rule _ _ _ Hc0 u _ y Hua Hacc Hloc) as Hrf.
+      rewrite (US.crr0_local_reading _ _ _ _ _ _ _ _ _ _ _ Hclosed c _ n y
+                 Hau Hloc Hrf Hcons)
+        in Hcrr0.
+      discriminate Hcrr0.
+    + apply (read_dominated y u Hro); [ exact Hua | | exact Hal ].
+      intros s Hs Hhs.
       destruct (node_eq_dec s c) as [-> | Hne]; [ exact Hholds | exfalso ].
       rewrite (US.crr0_local_sources _ _ _ _ _ _ _ _ _ _ _ Hclosed u _ y c s
                  Hacc Hhu Hloc Hsu Hhc Hs Hhs (not_eq_sym Hne))
@@ -626,12 +732,12 @@ Lemma case_unknown (c : node) :
   Ty.field_used_top ctx c (Field_value_slot w) = true -> False.
 Proof.
   intros Hc Htop. destruct (Hcl c Hc) as [Hcn _].
-  pose proof (TP.field_used_top_any_usage is_local F T (or_introl Hleast) []
+  pose proof Hfacts as Hpf. destruct Hpf as (Htf & _ & _ & _ & _ & _ & Hsau).
+  pose proof (TP.tf_field_used_top_any_usage is_local F T Htf []
                 c n _ Htop (proj2 (Hcn n) eq_refl))
     as Hn.
   destruct n_dominated as (Hna0 & _ & _).
-  apply (LP.least_derivable is_local F T Hleast (Atom_sources n a0)) in Hna0.
-  pose proof (LP.sources_any_usage is_local F T Hleast n a0 Hna0 Hn) as H.
+  pose proof (Hsau n a0 Hna0 Hn) as H.
   pose proof a0_no_any_usage as H'. unfold_rels.
   rewrite H' in H. discriminate H.
 Qed.
@@ -728,10 +834,36 @@ End Plain.
 (* The field of a [Let] of a closure                                        *)
 (* ======================================================================== *)
 
-Theorem changed_field_plain : changed_field_plain_statement.
+(* [changed_field_plain_statement], of [plain_facts]. *)
+Lemma changed_field_plain_gen :
+  ∀ (is_local : field -> bool) (u : unit_interface) (e : expr) (T : tables)
+    (cannot_change : list node) (max_unbox_size : nat)
+    (lambda_lifting : bool) (dominated : list (node * node))
+    (to_unbox tcr : list node) (x : variable) (slot : function_slot)
+    (decls : list (function_slot * code_id))
+    (vs : list (value_slot * simple)) (r : closure_repr) (w : value_slot)
+    (v : variable) (a : simple),
+    in_flow_fragment e = true -> well_formed_unit u e = true ->
+    variables_bound_once e = true ->
+    plain_facts is_local (traverse_unit Auto u e) T ->
+    analysis_tables is_local (traverse_unit Auto u e) T cannot_change
+      max_unbox_size lambda_lifting dominated to_unbox tcr
+    = true ->
+    (x, Closure_of_set slot decls vs) ∈ let_bindings e ->
+    Keyed.lookup node_eqb (Node_variable x)
+      (unit_changed_representations is_local (traverse_unit Auto u e) T
+         dominated to_unbox tcr e)
+    = Some r ->
+    (Field_value_slot w, Not_unboxed v) ∈ cr_fields r ->
+    lookup w vs = Some a ->
+    plain_simple
+      (fst (unit_unboxed_fields (traverse_unit Auto u e) T dominated to_unbox
+              e))
+      a
+    = true.
 Proof.
   intros is_local u e T cannot_change max_unbox_size lambda_lifting dominated
-    to_unbox tcr x slot decls vs r w v a Hflow Hwfu Honce Hleast Htables Hx
+    to_unbox tcr x slot decls vs r w v a Hflow Hwfu Honce Hfacts Htables Hx
     Hlk Hfu Hw.
   set (F := traverse_unit Auto u e) in *.
   pose proof Htables as Ht. unfold analysis_tables in Ht.
@@ -740,7 +872,7 @@ Proof.
   destruct (UP.check_to_change_representation_fixed_sound is_local F T
               cannot_change max_unbox_size lambda_lifting to_unbox tcr Hfix)
     as (crr0 & crr1 & crr & cu0 & cu & Hclosed & _ & Hcu & _ & Htcr & _).
-  pose proof (TP.least_closed_tables is_local F T (or_introl Hleast)) as Hc.
+  pose proof (TP.tf_closed is_local F T (proj1 Hfacts)) as Hc.
   (* The representation is that of the set of an allocation [x0] of
      [tcr], of which [x] is a closure. *)
   pose proof (CTP.closure_let_self u e x slot decls vs Hflow Hwfu Hx) as Hxx.
@@ -816,7 +948,7 @@ Proof.
   assert (Hnot : ∀ a0, (a0, node_of_simple a) ∈ dominated ->
                    mem_node a0 to_unbox = true -> False).
   { intros a0 Ha0 Ha0u.
-    exact (not_unboxed_absurd is_local F T Hleast crr0 crr1 crr cu0 cu
+    exact (not_unboxed_absurd is_local F T Hfacts crr0 crr1 crr cu0 cu
              cannot_change max_unbox_size lambda_lifting Hclosed to_unbox
              (fun x' H => proj2 (Hcu x' H)) dominated Hdom x0 Hcrr w
              (node_of_simple a) Hx0w Hcl Hread a0 Ha0 Ha0u use _ n1 n2 v
@@ -843,14 +975,41 @@ Proof.
     exact (Hnot a0 Ha0 Ha0u).
 Qed.
 
+Theorem changed_field_plain : changed_field_plain_statement.
+Proof.
+  intros is_local u e T cannot_change max_unbox_size lambda_lifting dominated
+    to_unbox tcr x slot decls vs r w v a Hflow Hwfu Honce Hleast.
+  exact (changed_field_plain_gen is_local u e T cannot_change max_unbox_size
+           lambda_lifting dominated to_unbox tcr x slot decls vs r w v a
+           Hflow Hwfu Honce (plain_facts_of_least _ _ _ Hleast)).
+Qed.
+
 (* ======================================================================== *)
 (* The fragment                                                             *)
 (* ======================================================================== *)
 
-Theorem repr_unboxing_frag4_sound : repr_unboxing_frag4_sound_statement.
+(* [repr_unboxing_frag4_sound_statement], of [plain_facts]. *)
+Lemma repr_unboxing_frag4_sound_gen :
+  ∀ (nr : code_id -> bool) (is_local : field -> bool) (u : unit_interface)
+    (e : expr) (T : tables) (cannot_change : list node)
+    (max_unbox_size : nat) (lambda_lifting : bool)
+    (code_deps : finite_map code_dep) (dominated : list (node * node))
+    (to_unbox tcr : list node),
+    in_flow_fragment e = true -> well_formed_unit u e = true ->
+    variables_bound_once e = true ->
+    plain_facts is_local (traverse_unit Auto u e) T ->
+    analysis_tables is_local (traverse_unit Auto u e) T cannot_change
+      max_unbox_size lambda_lifting dominated to_unbox tcr
+    = true ->
+    repr_unboxing_frag4_nr nr is_local (traverse_unit Auto u e) T
+      cannot_change code_deps dominated to_unbox tcr e
+    = true ->
+    repr_unboxing_frag3_nr nr is_local (traverse_unit Auto u e) T
+      cannot_change code_deps dominated to_unbox tcr e
+    = true.
 Proof.
   intros nr is_local u e T cannot_change max_unbox_size lambda_lifting
-    code_deps dominated to_unbox tcr Hflow Hwfu Honce Hleast Htables H.
+    code_deps dominated to_unbox tcr Hflow Hwfu Honce Hfacts Htables H.
   unfold repr_unboxing_frag4_nr in H. unfold repr_unboxing_frag3_nr.
   apply andb_true_iff in H as [H Huses]. rewrite Huses, andb_true_r.
   refine (proj1 (STP.with_mono _ _ _ _ _ _ _ _ _ _ (let_bindings e) _ _ _) e
@@ -870,9 +1029,18 @@ Proof.
   destruct (lookup w vs) as [a | ] eqn:Hw; [ | reflexivity ].
   cbn [repr_field_frag_ok]. rewrite Hw. unfold plain_c.
   rewrite Hfields, andb_true_r.
-  exact (changed_field_plain is_local u e T cannot_change max_unbox_size
-           lambda_lifting dominated to_unbox tcr x slot decls vs r w v a
-           Hflow Hwfu Honce Hleast Htables Hx Hch Hfu Hw).
+  exact (changed_field_plain_gen is_local u e T cannot_change
+           max_unbox_size lambda_lifting dominated to_unbox tcr x slot decls
+           vs r w v a Hflow Hwfu Honce Hfacts Htables Hx Hch Hfu Hw).
+Qed.
+
+Theorem repr_unboxing_frag4_sound : repr_unboxing_frag4_sound_statement.
+Proof.
+  intros nr is_local u e T cannot_change max_unbox_size lambda_lifting
+    code_deps dominated to_unbox tcr Hflow Hwfu Honce Hleast.
+  exact (repr_unboxing_frag4_sound_gen nr is_local u e T cannot_change
+           max_unbox_size lambda_lifting code_deps dominated to_unbox tcr
+           Hflow Hwfu Honce (plain_facts_of_least _ _ _ Hleast)).
 Qed.
 
 (* ======================================================================== *)

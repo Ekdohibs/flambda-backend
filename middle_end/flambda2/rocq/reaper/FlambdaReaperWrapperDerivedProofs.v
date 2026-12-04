@@ -969,7 +969,10 @@ Abbreviation S := (solution_of_tables T).
 Abbreviation cds := (unit_code_deps Auto u e0).
 
 Hypothesis Hloc : is_local_slots_only is_local.
-Hypothesis Hleast : least_solution is_local F T.
+Hypothesis Hwfacts : FlambdaReaperWrapperProofs.wrapper_facts is_local F T.
+Hypothesis Hwid_check :
+  FlambdaReaperCallingConventionsSpec.check_apply_widgets F T = true.
+Hypothesis Hknown_check : check_known_witnesses F T cds = true.
 Variable slots_read : Prop.
 Variable noted : symbol -> Prop.
 Variable deps : closure_dep -> Prop.
@@ -985,7 +988,9 @@ Abbreviation code_edges :=
 Hypothesis Hcode_edges : ∀ id c, (id, c) ∈ unit_codes e0 -> code_edges id c.
 
 Lemma closedU : closed is_local G S.
-Proof. exact (FlambdaReaperWrapperProofs.closedS is_local F T Hleast). Qed.
+Proof.
+  exact (FlambdaReaperWrapperProofs.closedS_wf is_local F T Hwfacts).
+Qed.
 
 Lemma ret_nl (rk : return_kind) : is_local (Field_return_of_call rk) = false.
 Proof.
@@ -1230,12 +1235,8 @@ Proof.
   { intros w a Hc. destruct ctx as [c | ]; cbn in Hc.
     - exact (alias_propagate _ _ _ closedU _ _ _ (Hlive c eq_refl) Hc).
     - exact (alias_input _ _ _ closedU _ _ Hc). }
-  pose proof (FlambdaReaperLeastProofs.least_apply_widgets is_local F T Hloc
-                Hleast
-                (FlambdaReaperLeastProofs.traverse_widgets_read_only u e0))
-    as Hwid.
-  pose proof (FlambdaReaperWrapperAutoProofs.traverse_known_witnesses
-                is_local u e0 T Hloc Hleast) as Hknown.
+  pose proof Hwid_check as Hwid.
+  pose proof Hknown_check as Hknown.
   destruct (ap_call_kind ap) eqn:Hkind.
   1, 3:
     (apply FlambdaReaperFlowProofs.known_call_edges_of in Hcall;
@@ -1293,8 +1294,9 @@ Proof.
              by (apply Hsub; apply (mem_pair_In _ _ _); exact Hs);
            change (s_has_source S y = true) in Hy;
            rewrite (Hkey s y Hsa Hc) in Hy; discriminate));
-    exact (FlambdaReaperWrapperProofs.known_never_returns Auto is_local u e0
-             T Hloc Hleast Hknown slots_read noted deps Hconsts Hnodup Hids
+    exact (FlambdaReaperWrapperProofs.known_never_returns_wf Auto is_local
+             u e0 T Hloc Hwfacts Hknown slots_read noted deps Hconsts Hnodup
+             Hids
              Hcode_edges ap a i ltac:(rewrite Hkind; discriminate) Hread
              Hcallee Hlt Har).
   (* A call of unknown arity. *)
@@ -1739,8 +1741,16 @@ Proof.
   | context [code_body (match ?x with _ => _ end)] => destruct x
   end; cbn [code_body] in Hin;
   (destruct (existsb _ _); [ destruct Hin | ]);
-  exact (proj1 (CheckNeverReturns.no_return is_local u e T Hloc Hleast _ noted
-                  deps Hconsts
+  exact (proj1 (CheckNeverReturns.no_return is_local u e T Hloc
+                  (FlambdaReaperWrapperProofs.wrapper_facts_of_least
+                     is_local _ T Hleast)
+                  (FlambdaReaperLeastProofs.least_apply_widgets is_local _ T
+                     Hloc Hleast
+                     (FlambdaReaperLeastProofs.traverse_widgets_read_only u
+                        e))
+                  (FlambdaReaperWrapperAutoProofs.traverse_known_witnesses
+                     is_local u e T Hloc Hleast)
+                  _ noted deps Hconsts
                   Hnodup Hids Hcode_edges cannot_change unboxed ff changed pdc)
            body (Some id) _ _ ret (cd_return cd) r Hbe Hcounted Hbs Hlive
            (fun ads ap H => Hcalls ads ap (Hcu ads ap H)) Hret Hr Hno Hx
