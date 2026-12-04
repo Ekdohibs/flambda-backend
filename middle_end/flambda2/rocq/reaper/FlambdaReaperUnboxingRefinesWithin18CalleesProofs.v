@@ -34,8 +34,7 @@
    use has any usage (FlambdaReaperWrapperShapeProofs.traverse_used_code_ids),
    which the tables of the schedule have
    (FlambdaReaperUnboxingRefinesClosuresScheduleProofs.schedule_used_code_ids).
-   The proof is that of FlambdaReaperUnboxingRefinesWithin7Proofs.v with
-   these. *)
+   The proof is [plain_callees_used_g] there, given these. *)
 
 From Stdlib Require Import ZArith List Bool PeanoNat Lia.
 From OxCamlStdlib Require Import OxCamlLogic OxCamlList.
@@ -91,15 +90,9 @@ Module W5P.
   Import FlambdaReaperUnboxingRefinesWithin5Proofs.
   Abbreviation no_local_slots := no_local_slots (only parsing).
 End W5P.
-Module W7C.
-  Import FlambdaReaperUnboxingRefinesWithin7CalleeProofs.
-  Abbreviation not_made := not_made (only parsing).
-  Abbreviation known := known (only parsing).
-  Abbreviation rebuilt_callees := rebuilt_callees (only parsing).
-End W7C.
 Module W7P.
   Import FlambdaReaperUnboxingRefinesWithin7Proofs.
-  Abbreviation callee_used := callee_used (only parsing).
+  Abbreviation plain_callees_used_g := plain_callees_used_g (only parsing).
 End W7P.
 
 (* ======================================================================== *)
@@ -122,33 +115,9 @@ Theorem sched_plain_callees_used (flag : reaper_preserve_direct_calls)
   = true.
 Proof.
   intros Hpu Hcc Hpr HL.
-  assert (E1 : first_rebuild flag u e T cannot_change pdc
-               = rebuild_unit (traverse_unit flag u e) (solution_of_tables T)
-                   pdc e).
-  { unfold first_rebuild, rebuild_unit_cc_from_tables.
-    apply FlambdaReaperCallingConventionsProofs.rebuild_unit_cc_unchanged.
-    exact Hcc. }
-  destruct (plain_unit_facts flag (fun _ => false) u e T cannot_change pdc
-              True (fun _ => true)
-              (fun en ap _ => rebuild_arguments_le _ _ en ap)
-              (unit_calls_ok_true e) Hpu Hcc Hpr (proj2 HL))
-    as (r & L1 & L & HF & HF1 & Hk & Hok).
-  pose proof (FlambdaReaperSolutionProofs.check_closed_sound _ _ T
-                (proj2 HL)) as HS.
-  pose proof (facts_within_eq (fun _ => false) T _ L1 L r True HF HS Hok)
-    as Hw.
-  pose proof (FlambdaReaperUnboxingRefinesClosuresScheduleProofs
-                .schedule_used_code_ids flag
-                (fun _ => false) u e T W5P.no_local_slots HL) as Hcu.
-  rewrite <- HF1 in Hw.
-  unfold callees_used. apply forallb_forall. intros [[c t] f] Hin.
-  pose proof Hin as Hin'. rewrite E1 in Hin'.
-  destruct (W7C.rebuilt_callees flag u e (traverse_unit flag u e)
-              (solution_of_tables T) pdc Hpu c t f Hin')
-    as [Hm (aw & w & called & H1 & H2 & H3 & H4)].
-  rewrite <- E1 in H1, H2, H3, H4.
-  pose proof (W7P.callee_used (traverse_unit flag u e) T _ r HS Hcu Hk Hw
-                c aw w called Hm H1 H2 H3 H4) as Hu.
-  cbv beta iota.
-  destruct c; try (exfalso; exact (Hm _ eq_refl)); exact Hu.
+  exact (W7P.plain_callees_used_g flag u e T cannot_change pdc Hpu Hcc Hpr
+           (proj2 HL)
+           (FlambdaReaperUnboxingRefinesClosuresScheduleProofs
+              .schedule_used_code_ids flag (fun _ => false) u e T
+              W5P.no_local_slots HL)).
 Qed.

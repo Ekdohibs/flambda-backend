@@ -131,6 +131,7 @@ Module W9PP.
 End W9PP.
 Module W9P.
   Import FlambdaReaperUnboxingRefinesWithin9Proofs.
+  Abbreviation reads_rest := reads_rest (only parsing).
   Abbreviation plain_unit_reads_rest := plain_unit_reads_rest (only parsing).
   Abbreviation read_flow3_refines_cc := read_flow3_refines_cc (only parsing).
   Abbreviation read_flow3_observably_local :=
@@ -157,9 +158,12 @@ Module W10P.
   Abbreviation consts_source_unit := consts_source_unit (only parsing).
   Abbreviation fact_ok_mono_AP := fact_ok_mono_AP (only parsing).
   Abbreviation read_of_rest_dropped := read_of_rest_dropped (only parsing).
+  Abbreviation read_of_rest_dropped_g := read_of_rest_dropped_g (only parsing).
 End W10P.
 Module W11P.
   Import FlambdaReaperUnboxingRefinesWithin11Proofs.
+  Abbreviation returns_unused_of_claims :=
+    returns_unused_of_claims (only parsing).
   Abbreviation D_holds := D_holds (only parsing).
   Abbreviation no_escaping := no_escaping (only parsing).
   Abbreviation dead_set := dead_set (only parsing).
@@ -271,7 +275,7 @@ Local Abbreviation ok := (fun id => s_has_usage S (Node_code_id id) = true).
 (* Where an argument may be given poison. *)
 Variable AP : node -> Prop.
 
-Hypothesis HL : least_solution (fun _ => false) F T.
+Hypothesis HL : tables_ok F T.
 Hypothesis Hok : ∀ g, g ∈ L1 -> fact_ok S AP (rename_fact r g) L.
 Hypothesis Hk : keys_made r.
 Hypothesis Hv : vals_made r.
@@ -401,7 +405,7 @@ Lemma usage_in (a u : node) :
 Proof. intros H. apply (proj1 (mem_pair_In _ _ _)). exact H. Qed.
 
 (* The asked nodes of [FF] have the usages of the constants. *)
-Lemma asked_usages (a u : node) :
+Lemma asked_usages_g (a u : node) :
   a ∈ U -> asked_read (fun _ => false) F T FF a = true ->
   s_usages S a u = true -> s_usages S consts u = true.
 Proof.
@@ -548,12 +552,12 @@ Proof.
             destruct Hpr as [(Hub & _) | (Hsb & _)];
               [ exact (field_used_usage _ _ _ HS b Field_is_int s' base keep'
                          Hs' Hub Hkacc Hku) | ].
-            destruct (W10P.sources_usages F T HL base b Hsb) as [IA IU].
+            destruct (proj2 HL base b Hsb) as [IA IU].
             destruct (s_any_usage S base) eqn:Eba;
               [ rewrite (IA eq_refl) in Eab; discriminate Eab | ].
-            destruct (IU base (usages_accessor _ _ _ HS keep' Field_is_int base
-                                 Hkacc Eba))
-              as [E | Hub]; [ rewrite E in Eab; discriminate Eab | ].
+            pose proof (IU Eab base
+                          (usages_accessor _ _ _ HS keep' Field_is_int base
+                             Hkacc Eba)) as Hub.
             exact (field_used_usage _ _ _ HS b Field_is_int s' base keep' Hs'
                      Hub Hkacc Hku). }
           assert (HcI : Fact_constructor b0 Field_is_int consts ∈ L1).
@@ -620,15 +624,87 @@ Qed.
 
 End Valued.
 
-Theorem plain_read_nonvalue : plain_read_nonvalue_statement.
+Section ValuedLeast.
+
+Variable T : tables.
+Variables L1 L1' L : list fact.
+Variable r : list (node * node).
+
+Local Abbreviation F := (facts_of_list L).
+Local Abbreviation FF0 := (facts_of_list L1).
+Local Abbreviation FF := (rename_facts r (facts_of_list L1)).
+Local Abbreviation S := (solution_of_tables T).
+Local Abbreviation P := (solution_of_tables (poisoned_tables F T)).
+Local Abbreviation U := (unused_nodes F T).
+Local Abbreviation ok := (fun id => s_has_usage S (Node_code_id id) = true).
+
+(* Where an argument may be given poison. *)
+Variable AP : node -> Prop.
+
+Hypothesis HL : least_solution (fun _ => false) F T.
+Hypothesis Hok : ∀ g, g ∈ L1 -> fact_ok S AP (rename_fact r g) L.
+Hypothesis Hk : keys_made r.
+Hypothesis Hv : vals_made r.
+Hypothesis HE : facts_of_list L1' = facts_of_list L1.
+Hypothesis Hg : ∀ g, g ∈ L1' -> W12Sh.good (no_usages T) L1' ok S g.
+Hypothesis Hret : returns_unused_ok F T = true.
+Hypothesis Hcu : check_used_code_ids T = true.
+Hypothesis Hc0 : s_any_usage S consts = false.
+Hypothesis Hcs : s_any_source S consts = true.
+(* An argument that may be given poison has no any usage and no usages,
+   or the parameters that its call reaches at its position have no
+   usages. *)
+Hypothesis HAP : ∀ s i w, AP s -> Fact_argument s i w ∈ L ->
+  (s_any_usage S s = false ∧ ∀ u, s_usages S s u = false)
+  ∨ (∀ b t, (b, i, t) ∈ f_parameter F ->
+       (s_usages S b w = true ∧ s_any_usage S b = false)
+       ∨ (s_sources S w b = true ∧ s_any_source P w = false) ->
+       ∀ u, s_usages S t u = false).
+
+Lemma asked_usages (a u : node) :
+  a ∈ U -> asked_read (fun _ => false) F T FF a = true ->
+  s_usages S a u = true -> s_usages S consts u = true.
 Proof.
-  intros flag u e T cannot_change pdc Hpu Hcc Hpr Hco HL Hvu Hret.
-  pose proof (W9P.plain_unit_reads_rest flag u e T pdc Hpu Hpr HL) as Hreads.
-  pose proof (W7P.plain_callees_used flag u e T cannot_change pdc Hpu Hcc Hpr
-                HL) as Hcal.
+  exact (asked_usages_g T L1 L1' L r AP (least_tables_ok _ _ HL) Hok Hk Hv HE
+           Hg Hret Hcu Hc0 Hcs HAP a u).
+Qed.
+
+End ValuedLeast.
+
+(* [plain_read_nonvalue_statement] for tables that pass [tables_ok],
+   [reads_rest], [callees_used] and [check_used_code_ids], as least tables
+   and those of the compiler's schedule do. *)
+Lemma plain_read_nonvalue_g
+    (flag : reaper_preserve_direct_calls) (u : unit_interface) (e : expr)
+    (T : tables) (cannot_change : list node) (pdc : bool) :
+  plain_unit e = true ->
+  (∀ id : code_id,
+     among id (static_names code_ids_bound e) = true ->
+     mem_node (Node_code_id id) cannot_change = true) ->
+  plain_rebuild (traverse_unit flag u e) (solution_of_tables T) pdc
+    (should_preserve_of_flag flag) e
+  = true ->
+  unit_calls_ok
+    (args_kept (traverse_unit flag u e) (solution_of_tables T))
+    (first_rebuild flag u e T cannot_change pdc)
+  = true ->
+  tables_ok (traverse_unit flag u e) T ->
+  W9P.reads_rest (fun _ => false) (traverse_unit flag u e) T = true ->
+  callees_used T
+    (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc))
+  = true ->
+  check_used_code_ids T = true ->
+  nonvalue_unused_ok T e = true ->
+  returns_unused_ok (traverse_unit flag u e) T = true ->
+  ∃ r : list (node * node),
+    renaming_ok r e = true
+    ∧ analysis_within_read (fun _ => false) r
+        (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc))
+        (traverse_unit flag u e) T
+      = true.
+Proof.
+  intros Hpu Hcc Hpr Hco HL Hreads Hcal Hcu Hvu Hret.
   pose proof (W10P.consts_source_unit flag u e Hpu) as Hcs0.
-  pose proof (FlambdaReaperWrapperShapeProofs.traverse_used_code_ids flag
-                (fun _ => false) u e T W5P.no_local_slots HL) as Hcu.
   assert (E1 : first_rebuild flag u e T cannot_change pdc
                = rebuild_unit (traverse_unit flag u e) (solution_of_tables T)
                    pdc e).
@@ -670,9 +746,9 @@ Proof.
                   (rename_facts r (facts_of_list L1)) = true).
   { apply W6P.facts_poison_of_within.
     - exact (facts_within_eq (fun _ => false) T _ L1 L r _ eq_refl HS Hok).
-    - exact (sites_met_from T L1 L r HL Hok). }
+    - exact (sites_met_from_g T L1 L r HL Hok). }
   unfold analysis_within_read. rewrite Hfp, andb_true_r.
-  rewrite (W10P.read_of_rest_dropped T L1 L r HL Hok' Hreads Hfp Hal).
+  rewrite (W10P.read_of_rest_dropped_g T L1 L r HL Hok' Hreads Hfp Hal).
   unfold read_usages_ok. apply orb_true_iff.
   destruct (s_any_usage (solution_of_tables
                            (poisoned_tables (facts_of_list L) T)) consts)
@@ -686,9 +762,22 @@ Proof.
     [ | reflexivity ].
   cbn [negb orb]. apply mem_node_In in Ea.
   apply (proj1 (W9PP.in_read _ _ _ _ a)) in Ea as [HaU Hask].
-  exact (asked_usages T L1 L1' L r (fun _ => False) HL Hok Hk Hv HE Hgood Hret
+  exact (asked_usages_g T L1 L1' L r (fun _ => False) HL Hok Hk Hv HE Hgood
+           Hret
            Hcu Ec Hcs (fun s i w (H : False) => False_ind _ H) a u0
            HaU Hask (proj2 (mem_pair_In _ _ _) Hin)).
+Qed.
+
+Theorem plain_read_nonvalue : plain_read_nonvalue_statement.
+Proof.
+  intros flag u e T cannot_change pdc Hpu Hcc Hpr Hco HL.
+  exact (plain_read_nonvalue_g flag u e T cannot_change pdc Hpu Hcc Hpr Hco
+           (least_tables_ok _ _ HL)
+           (W9P.plain_unit_reads_rest flag u e T pdc Hpu Hpr HL)
+           (W7P.plain_callees_used flag u e T cannot_change pdc Hpu Hcc Hpr
+              HL)
+           (FlambdaReaperWrapperShapeProofs.traverse_used_code_ids flag
+              (fun _ => false) u e T W5P.no_local_slots HL)).
 Qed.
 
 (* ======================================================================== *)
@@ -845,21 +934,10 @@ Lemma returns_unused_of_set_nv (F : facts) (T : tables) (Dn : node -> Prop) :
      ∨ no_usages T to_ = true) ->
   returns_unused_ok F T = true.
 Proof.
-  intros Hleast Hiso HDn Hrr. unfold returns_unused_ok.
-  apply forallb_forall. intros [[b relation] n] Hin. cbv beta iota.
-  destruct relation; try reflexivity.
-  destruct (s_has_usage (solution_of_tables T) n) eqn:En; [ reflexivity | ].
-  cbn [orb]. apply forallb_forall. intros [x y] Hxy. cbv beta iota.
-  destruct (node_eqb x n) eqn:Ex; [ | reflexivity ]. exfalso.
-  apply node_eqb_eq in Ex. subst x.
-  assert (Hu : holds (solution_of_tables T) (Atom_usages n y) = true).
-  { change (mem_pair n y (t_usages T) = true). apply mem_pair_In.
-    exact Hxy. }
-  pose proof (LP.least_derivable _ F T Hleast _ Hu) as Hd.
-  apply (ret_claim_holds F T Hleast Dn HDn Hiso Hrr _ Hd); [ | exact En ].
-  unfold is_return_node. apply existsb_exists.
-  exists (b, Field_return_of_call r, n). split; [ exact Hin | ].
-  cbn. apply node_eqb_refl.
+  intros Hleast Hiso HDn Hrr. apply W11P.returns_unused_of_claims.
+  intros n y Hu.
+  exact (ret_claim_holds F T Hleast Dn HDn Hiso Hrr _
+           (LP.least_derivable _ F T Hleast (Atom_usages n y) Hu)).
 Qed.
 
 Theorem plain_returns_unused_nonvalue :

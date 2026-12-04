@@ -69,7 +69,8 @@ From OxCamlFlambda2 Require Import FlambdaKindModel FlambdaModel
 From OxCamlFlambda2 Require FlambdaReaperUnboxingRefinesWithin5Proofs
   FlambdaReaperUnboxingRefinesWithin9Proofs
   FlambdaReaperUnboxingRefinesWithin18ValuedProofs
-  FlambdaReaperUnboxingRefinesWithin18ReturnsProofs.
+  FlambdaReaperUnboxingRefinesWithin18ReturnsProofs
+  FlambdaReaperUnboxingRefinesWithin11Proofs.
 Import ListNotations.
 
 (* Abbreviations of the names this file uses from other modules: an
@@ -96,13 +97,16 @@ Module W18V.
   Abbreviation sched_plain_read_valued_gen :=
     sched_plain_read_valued_gen (only parsing).
 End W18V.
+Module W11G.
+  Import FlambdaReaperUnboxingRefinesWithin11Proofs.
+  Abbreviation dead := dead (only parsing).
+  Abbreviation dead_set_dead := dead_set_dead (only parsing).
+  Abbreviation rr_parts := rr_parts (only parsing).
+End W11G.
 Module W18T.
   Import FlambdaReaperUnboxingRefinesWithin18ReturnsProofs.
   Abbreviation sched_returns_unused_of_set :=
     sched_returns_unused_of_set (only parsing).
-  Abbreviation dead := dead (only parsing).
-  Abbreviation dead_set_dead := dead_set_dead (only parsing).
-  Abbreviation rr_parts := rr_parts (only parsing).
   Abbreviation sched_plain_returns_unused_gen :=
     sched_plain_returns_unused_gen (only parsing).
 End W18T.
@@ -122,8 +126,8 @@ Theorem sched_returns_unused_of_reads :
   sched_returns_unused_of_reads_statement.
 Proof.
   intros F T HS Hiso Hrr.
-  exact (W18T.sched_returns_unused_of_set F T (W18T.dead F T) HS Hiso
-           (W18T.dead_set_dead F T) (W18T.rr_parts F T Hrr)).
+  exact (W18T.sched_returns_unused_of_set F T (W11G.dead F T) HS Hiso
+           (W11G.dead_set_dead F T) (W11G.rr_parts F T Hrr)).
 Qed.
 
 Theorem sched_plain_read_reads : sched_plain_read_reads_statement.

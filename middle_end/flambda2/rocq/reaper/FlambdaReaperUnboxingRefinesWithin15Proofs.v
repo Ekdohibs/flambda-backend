@@ -39,7 +39,10 @@
    ([witness_other_source]). So, where a rule matches the argument of [x]
    with the parameter of a witness [y] that has a source, [k] is a
    source of [y] if and only if it is one of [x] ([reach_same]), and the
-   map moves the two positions alike.
+   map moves the two positions alike. The proof reads of the tables only
+   that they are closed and have these chains ([reach_same_g],
+   [reached_positions_ok_g]), which the tables of the schedule also have
+   (FlambdaReaperUnboxingRefinesWithin18Proofs.v).
 
    The premises on witnesses hold of the traversal: with [Auto], by the
    invariant [AutoWitnesses.winv] of
@@ -174,14 +177,18 @@ Module UE.
 End UE.
 
 (* ======================================================================== *)
-(* Chains in least tables                                                   *)
+(* Chains in tables with chains of aliases                                  *)
 (* ======================================================================== *)
 
-Section Reach.
+(* The tables need only be closed and have the chains of aliases of
+   FlambdaReaperUnboxingRefinesWithin13Proofs.v: a usage [u] of [b] is an
+   alias of [b], and a node is an alias of each of its sources. Least
+   tables have them ([reach_same]), and so do the tables of the schedule
+   (FlambdaReaperUnboxingRefinesWithin18Proofs.v). *)
+Section ReachGen.
 
 Variable F : facts.
 Variable T : tables.
-Hypothesis HL : least_solution (fun _ => false) F T.
 
 Local Abbreviation S := (solution_of_tables T).
 
@@ -192,54 +199,50 @@ Proof.
   exact (W13P.ch_step T x y s Hxy (IH H)).
 Qed.
 
-Lemma chain_has_usage (p q : node) :
+Hypothesis Hc : closed (fun _ => false) (graph_of_facts F) S.
+
+Lemma chain_has_usage_g (p q : node) :
   W13P.chain T p q -> s_has_usage S p = true -> s_has_usage S q = true.
 Proof.
-  pose proof (LP.least_closed _ _ _ HL) as Hc.
   induction 1 as [x | x y z Hxy Hch IH]; intros H; [ exact H | ].
   exact (IH (has_usage_alias _ _ _ Hc x y H Hxy)).
 Qed.
 
-Lemma chain_any_usage (p q : node) :
+Lemma chain_any_usage_g (p q : node) :
   W13P.chain T p q -> s_any_usage S p = true -> s_any_usage S q = true.
 Proof.
-  pose proof (LP.least_closed _ _ _ HL) as Hc.
   induction 1 as [x | x y z Hxy Hch IH]; intros H; [ exact H | ].
   exact (IH (any_usage_alias _ _ _ Hc x y H Hxy)).
 Qed.
 
 (* A usage of the start of a chain with no any usage at its end is one of
    its end. *)
-Lemma chain_usages (p q u : node) :
+Lemma chain_usages_g (p q u : node) :
   W13P.chain T p q -> s_usages S p u = true -> s_any_usage S q = false ->
   s_usages S q u = true.
 Proof.
-  pose proof (LP.least_closed _ _ _ HL) as Hc.
   induction 1 as [x | x y z Hxy Hch IH]; intros H Hq; [ exact H | ].
   assert (Hy : s_any_usage S y = false).
   { destruct (s_any_usage S y) eqn:E; [ | reflexivity ].
-    rewrite (chain_any_usage _ _ Hch E) in Hq. discriminate. }
+    rewrite (chain_any_usage_g _ _ Hch E) in Hq. discriminate. }
   assert (Hx : s_any_usage S x = false).
   { destruct (s_any_usage S x) eqn:E; [ | reflexivity ].
     rewrite (any_usage_alias _ _ _ Hc x y E Hxy) in Hy. discriminate. }
   exact (IH (usages_alias _ _ _ Hc x y u H Hx Hxy Hy) Hq).
 Qed.
 
-(* A node with a source has no any source. *)
-Lemma sources_no_any_source (x s : node) :
-  s_sources S x s = true -> s_any_source S x = false.
-Proof.
-  intros H.
-  pose proof (LP.least_derivable _ _ _ HL (Atom_sources x s) H) as D.
-  remember (Atom_sources x s) as a eqn:Ea.
-  destruct D; try discriminate Ea; injection Ea as Hx Hs; subst;
-    assumption.
-Qed.
+Hypothesis Huc : ∀ b u, s_usages S b u = true -> W13P.chain T u b.
+Hypothesis Hsc : ∀ x s, s_sources S x s = true -> W13P.chain T x s.
 
 (* Where a rule matches the argument of [x] with the parameter of [y], a
    witness that [witness_may_change] accepts is a source of [y] if and
-   only if it is one of [x]. *)
-Lemma reach_same (x y k : node) :
+   only if it is one of [x]. Where the witness [k] is a source of [x],
+   [x] has no any source: else the rule [witness_any_source_usage] of
+   [cannot_change_witness_calling_convention] would reach [k], which has
+   [x] among its usages. In least tables a node with a source has no any
+   source ([sources_no_any_source]); the tables of the schedule may keep
+   a source concluded before the node had any source. *)
+Lemma reach_same_g (x y k : node) :
   code_id_read_with_usage F T x = true ->
   (∃ f i, In (f, i, x) (f_argument F)) ->
   (∃ i t, In (y, i, t) (f_parameter F)) ->
@@ -250,7 +253,6 @@ Lemma reach_same (x y k : node) :
   s_sources S y k = s_sources S x k.
 Proof.
   intros Hcall [f [i Harg]] [j [t Hpar]] Hys Hm Hk.
-  pose proof (LP.least_closed _ _ _ HL) as Hc.
   apply CCP.code_id_read_with_usage_iff in Hcall as [v [Hv Hvu]].
   assert (Hxu : s_has_usage S x = true)
     by exact (has_usage_accessor _ _ _ Hc v _ x Hvu Hv).
@@ -265,34 +267,37 @@ Proof.
   destruct (s_sources S y k) eqn:Ey, (s_sources S x k) eqn:Ex;
     try reflexivity; exfalso.
   - (* [k] is a source of [y], so of [x]. *)
-    pose proof (W13P.sources_chain F T HL y k Ey) as Hyk.
+    pose proof (Hsc y k Ey) as Hyk.
     destruct Hm as [[Hu Hnu] | [Hs Hns]].
-    + pose proof (W13P.usages_chain F T HL y x Hu) as Hxy.
+    + pose proof (Huc y x Hu) as Hxy.
       destruct (s_any_source S x) eqn:Ea.
       * pose proof (chain_trans _ _ _ Hxy Hyk) as Hxk.
-        pose proof (chain_has_usage _ _ Hxk Hxu) as Hku.
+        pose proof (chain_has_usage_g _ _ Hxk Hxu) as Hku.
         pose proof (Hw Hku) as Hw'.
         rewrite (CCP.witness_any_source_usage_closed F T k x v
-                   (chain_usages _ _ _ Hyk Hu (Hnau Hku)) Ea Hv Hvu)
+                   (chain_usages_g _ _ _ Hyk Hu (Hnau Hku)) Ea Hv Hvu)
           in Hw'.
         discriminate.
-      * rewrite (W13P.chain_sources F T HL x y k Hxy Ey Ea) in Ex.
+      * rewrite (W13P.chain_sources F T Hc x y k Hxy Ey Ea) in Ex.
         discriminate.
-    + rewrite (W13P.chain_sources F T HL x y k
-                 (W13P.sources_chain F T HL x y Hs) Ey Hns) in Ex.
+    + rewrite (W13P.chain_sources F T Hc x y k (Hsc x y Hs) Ey Hns) in Ex.
       discriminate.
   - (* [k] is a source of [x], so of [y]. *)
-    pose proof (W13P.sources_chain F T HL x k Ex) as Hxk.
-    pose proof (chain_has_usage _ _ Hxk Hxu) as Hku.
+    pose proof (Hsc x k Ex) as Hxk.
+    pose proof (chain_has_usage_g _ _ Hxk Hxu) as Hku.
     pose proof (Hnau Hku) as Hkn.
     pose proof (Hw Hku) as Hw'.
-    pose proof (sources_no_any_source _ _ Ex) as Hxa.
     assert (Hxn : s_any_usage S x = false).
     { destruct (s_any_usage S x) eqn:E; [ | reflexivity ].
-      rewrite (chain_any_usage _ _ Hxk E) in Hkn. discriminate. }
+      rewrite (chain_any_usage_g _ _ Hxk E) in Hkn. discriminate. }
     assert (Hkx : s_usages S k x = true).
-    { apply (chain_usages x k x Hxk); [ | exact Hkn ].
+    { apply (chain_usages_g x k x Hxk); [ | exact Hkn ].
       exact (usages_argument _ _ _ Hc f i x Harg Hxn). }
+    assert (Hxa : s_any_source S x = false).
+    { destruct (s_any_source S x) eqn:Ea; [ | reflexivity ].
+      rewrite (CCP.witness_any_source_usage_closed F T k x v Hkx Ea Hv Hvu)
+        in Hw'.
+      discriminate. }
     assert (Hone : ∀ s, s_sources S x s = true -> s_has_source S s = true ->
                    s = k).
     { intros s Hxs Hss. destruct (node_eq_dec s k) as [-> | Hne];
@@ -302,17 +307,55 @@ Proof.
       discriminate. }
     assert (Hxy : W13P.chain T x y).
     { destruct Hm as [[Hu _] | [Hs _]];
-        [ exact (W13P.usages_chain F T HL y x Hu)
-        | exact (W13P.sources_chain F T HL x y Hs) ]. }
+        [ exact (Huc y x Hu) | exact (Hsc x y Hs) ]. }
     assert (Hya : s_any_source S y = false).
     { destruct (s_any_source S y) eqn:E; [ | reflexivity ].
-      rewrite (W13P.chain_any_source F T HL x y Hxy E) in Hxa.
+      rewrite (W13P.chain_any_source F T Hc x y Hxy E) in Hxa.
       discriminate. }
     assert (Hyy : s_sources S y y = true)
       by exact (sources_parameter _ _ _ Hc t j y Hpar Hya).
     assert (Hxy' : s_sources S x y = true)
-      by exact (W13P.chain_sources F T HL x y y Hxy Hyy Hxa).
+      by exact (W13P.chain_sources F T Hc x y y Hxy Hyy Hxa).
     pose proof (Hone y Hxy' Hys) as Hyk. subst y. congruence.
+Qed.
+
+End ReachGen.
+
+(* ======================================================================== *)
+(* Chains in least tables                                                   *)
+(* ======================================================================== *)
+
+Section Reach.
+
+Variable F : facts.
+Variable T : tables.
+Hypothesis HL : least_solution (fun _ => false) F T.
+
+Local Abbreviation S := (solution_of_tables T).
+
+(* A node with a source has no any source. *)
+Lemma sources_no_any_source (x s : node) :
+  s_sources S x s = true -> s_any_source S x = false.
+Proof.
+  intros H.
+  pose proof (LP.least_derivable _ _ _ HL (Atom_sources x s) H) as D.
+  remember (Atom_sources x s) as a eqn:Ea.
+  destruct D; try discriminate Ea; injection Ea as Hx Hs; subst;
+    assumption.
+Qed.
+
+Lemma reach_same (x y k : node) :
+  code_id_read_with_usage F T x = true ->
+  (∃ f i, In (f, i, x) (f_argument F)) ->
+  (∃ i t, In (y, i, t) (f_parameter F)) ->
+  s_has_source S y = true ->
+  ((s_usages S y x = true ∧ s_any_usage S y = false)
+   ∨ (s_sources S x y = true ∧ s_any_source S x = false)) ->
+  witness_may_change F T k = true ->
+  s_sources S y k = s_sources S x k.
+Proof.
+  exact (reach_same_g F T (LP.least_closed _ _ _ HL) (W13P.usages_chain F T HL)
+           (W13P.sources_chain F T HL) x y k).
 Qed.
 
 End Reach.
@@ -395,9 +438,26 @@ Qed.
 (* The map meets [moved_positions_ok]                                       *)
 (* ======================================================================== *)
 
-Theorem reached_positions_ok : reached_positions_ok_statement.
+(* [reached_positions_ok_statement] for tables that are closed and have
+   the chains of aliases. *)
+Lemma reached_positions_ok_g (is_local : field -> bool)
+    (r : list (node * node)) (K : list (node * list bool)) (F1 F : facts)
+    (T : tables) :
+  closed (fun _ => false) (graph_of_facts F) (solution_of_tables T) ->
+  (∀ b u, s_usages (solution_of_tables T) b u = true ->
+     W13P.chain T u b) ->
+  (∀ x s, s_sources (solution_of_tables T) x s = true ->
+     W13P.chain T x s) ->
+  argument_witnesses_called F T = true ->
+  parameter_witnesses_sourced F T = true ->
+  forallb (fun p => witness_may_change F T (fst p)) K = true ->
+  analysis_within_read is_local r
+    (move_positions (reached_position_map r T K F1) F1) F T
+  = true ->
+  analysis_within_pos is_local r (reached_position_map r T K F1) F1 F T
+  = true.
 Proof.
-  intros is_local r K F1 F T HL Hargs Hpars HK Hw.
+  intros Hc Huc Hsc Hargs Hpars HK Hw.
   unfold analysis_within_pos. rewrite Hw. cbn [andb].
   pose proof Hw as Hfp. unfold analysis_within_read in Hfp.
   apply andb_true_iff in Hfp as [_ Hfp].
@@ -459,10 +519,18 @@ Proof.
   rewrite (reached_positions_ext T K (renamed r w) (renamed r b)).
   - apply Nat.eqb_refl.
   - intros p Hin. rewrite forallb_forall in HK.
-    apply (reach_same F T HL (renamed r w) (renamed r b) (fst p) Hcall Hax
+    apply (reach_same_g F T Hc Huc Hsc (renamed r w) (renamed r b) (fst p)
+             Hcall Hax
              (ex_intro _ (moved pm b i) (ex_intro _ (renamed r t) Hp))
              Hys Hm).
     exact (HK p Hin).
+Qed.
+
+Theorem reached_positions_ok : reached_positions_ok_statement.
+Proof.
+  intros is_local r K F1 F T HL.
+  exact (reached_positions_ok_g is_local r K F1 F T (LP.least_closed _ _ _ HL)
+           (W13P.usages_chain F T HL) (W13P.sources_chain F T HL)).
 Qed.
 
 Theorem traverse_arguments_called : traverse_arguments_called_statement.

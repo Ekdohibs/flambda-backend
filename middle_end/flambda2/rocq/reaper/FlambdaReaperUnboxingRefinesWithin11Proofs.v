@@ -474,6 +474,30 @@ Qed.
 
 End Graph.
 
+(* Tables in which a node that the result of a call is read into, with
+   no use, has no usages pass [returns_unused_ok]. *)
+Lemma returns_unused_of_claims (F : facts) (T : tables) :
+  (∀ n y, s_usages (solution_of_tables T) n y = true ->
+     is_return_node F n = true ->
+     s_has_usage (solution_of_tables T) n = false -> False) ->
+  returns_unused_ok F T = true.
+Proof.
+  intros Hc.
+  unfold returns_unused_ok.
+  apply forallb_forall. intros [[b relation] n] Hin. cbv beta iota.
+  destruct relation; try reflexivity.
+  destruct (s_has_usage (solution_of_tables T) n) eqn:En; [ reflexivity | ].
+  cbn [orb]. apply forallb_forall. intros [x y] Hxy. cbv beta iota.
+  destruct (node_eqb x n) eqn:Ex; [ | reflexivity ]. exfalso.
+  apply node_eqb_eq in Ex. subst x.
+  apply (Hc n y); [ | | exact En ].
+  { change (mem_pair n y (t_usages T) = true). apply mem_pair_In.
+    exact Hxy. }
+  unfold is_return_node. apply existsb_exists.
+  exists (b, Field_return_of_call r, n). split; [ exact Hin | ].
+  cbn. apply node_eqb_refl.
+Qed.
+
 (* The class of the statements, with a set of nodes that nothing reaches in
    place of [return_reads_ok]. *)
 Lemma returns_unused_of_set (F : facts) (T : tables) (Dn : node -> Prop) :
@@ -485,21 +509,10 @@ Lemma returns_unused_of_set (F : facts) (T : tables) (Dn : node -> Prop) :
      ∨ is_return_node F to_ = true ∨ unread F to_ = true ∨ Dn w) ->
   returns_unused_ok F T = true.
 Proof.
-  intros Hleast Hiso HDn Hrr. unfold returns_unused_ok.
-  apply forallb_forall. intros [[b relation] n] Hin. cbv beta iota.
-  destruct relation; try reflexivity.
-  destruct (s_has_usage (solution_of_tables T) n) eqn:En; [ reflexivity | ].
-  cbn [orb]. apply forallb_forall. intros [x y] Hxy. cbv beta iota.
-  destruct (node_eqb x n) eqn:Ex; [ | reflexivity ]. exfalso.
-  apply node_eqb_eq in Ex. subst x.
-  assert (Hu : holds (solution_of_tables T) (Atom_usages n y) = true).
-  { change (mem_pair n y (t_usages T) = true). apply mem_pair_In.
-    exact Hxy. }
-  pose proof (LP.least_derivable _ F T Hleast _ Hu) as Hd.
-  apply (ret_claim_holds F T Hleast Dn HDn Hiso Hrr _ Hd); [ | exact En ].
-  unfold is_return_node. apply existsb_exists.
-  exists (b, Field_return_of_call r, n). split; [ exact Hin | ].
-  cbn. apply node_eqb_refl.
+  intros Hleast Hiso HDn Hrr. apply returns_unused_of_claims.
+  intros n y Hu.
+  exact (ret_claim_holds F T Hleast Dn HDn Hiso Hrr _
+           (LP.least_derivable _ F T Hleast (Atom_usages n y) Hu)).
 Qed.
 
 Theorem returns_unused_of_reads : returns_unused_of_reads_statement.

@@ -177,7 +177,7 @@ Module W12Sh.
 End W12Sh.
 Module W12P.
   Import FlambdaReaperUnboxingRefinesWithin12Proofs.
-  Abbreviation asked_usages := asked_usages (only parsing).
+  Abbreviation asked_usages_g := asked_usages_g (only parsing).
 End W12P.
 
 Local Abbreviation consts := Node_all_constants.
@@ -266,7 +266,7 @@ Local Abbreviation P := (solution_of_tables (poisoned_tables F T)).
 Local Abbreviation U := (unused_nodes F T).
 Local Abbreviation AP := (APr F T).
 
-Hypothesis HL : least_solution (fun _ => false) F T.
+Hypothesis HL : tables_ok F T.
 Hypothesis Hok : ∀ g, g ∈ L1 -> fact_ok S AP (rename_fact r g) L.
 Hypothesis Hreads : W9P.reads_rest (fun _ => false) F T = true.
 
@@ -295,7 +295,7 @@ Lemma sites_met_poisoned :
   poison_sites_met (fun _ => false) F T FF = true.
 Proof.
   unfold poison_sites_met. apply andb_true_iff. split.
-  - exact (constructor_sites_from T L1 L r AP HL Hok).
+  - exact (constructor_sites_from_g T L1 L r AP HL Hok).
   - apply forallb_forall. intros [[x i] y] Hin.
     cbn [rename_facts f_argument] in Hin.
     apply in_map_iff in Hin as ([[f0 i'] w] & Heq & Hin).
@@ -375,13 +375,34 @@ Qed.
 
 End Poisoned.
 
-Theorem plain_analysis_within_read_poisoned :
-  plain_analysis_within_read_poisoned_statement.
+(* [plain_analysis_within_read_poisoned_statement] for tables that pass
+   [tables_ok], [reads_rest] and [callees_used], as least tables and those
+   of the compiler's schedule do. *)
+Lemma plain_analysis_within_read_poisoned_g
+    (flag : reaper_preserve_direct_calls) (u : unit_interface) (e : expr)
+    (T : tables) (cannot_change : list node) (pdc : bool) :
+  plain_unit e = true ->
+  (∀ id : code_id,
+     among id (static_names code_ids_bound e) = true ->
+     mem_node (Node_code_id id) cannot_change = true) ->
+  plain_rebuild (traverse_unit flag u e) (solution_of_tables T) pdc
+    (should_preserve_of_flag flag) e
+  = true ->
+  unit_calls_ok (dropped_reached (traverse_unit flag u e) T) e = true ->
+  tables_ok (traverse_unit flag u e) T ->
+  W9P.reads_rest (fun _ => false) (traverse_unit flag u e) T = true ->
+  callees_used T
+    (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc))
+  = true ->
+  s_any_usage (solution_of_tables T) Node_all_constants = true ->
+  ∃ r : list (node * node),
+    renaming_ok r e = true
+    ∧ analysis_within_read (fun _ => false) r
+        (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc))
+        (traverse_unit flag u e) T
+      = true.
 Proof.
-  intros flag u e T cannot_change pdc Hpu Hcc Hpr Hdr HL Hcu.
-  pose proof (W9P.plain_unit_reads_rest flag u e T pdc Hpu Hpr HL) as Hreads.
-  pose proof (W7P.plain_callees_used flag u e T cannot_change pdc Hpu Hcc Hpr
-                HL) as Hcal.
+  intros Hpu Hcc Hpr Hdr HL Hreads Hcal Hcu.
   destruct (W10R.plain_unit_facts_rebuilt flag (fun _ => false) u e T
               cannot_change pdc (APr (traverse_unit flag u e) T)
               (fun _ => true)
@@ -401,6 +422,17 @@ Proof.
     - exact (sites_met_poisoned T L1 L r HL Hok Hreads). }
   unfold analysis_within_read. rewrite Hfp, andb_true_r.
   exact (read_poison_any T L1 L r Hreads Hfp Hcu Hal).
+Qed.
+
+Theorem plain_analysis_within_read_poisoned :
+  plain_analysis_within_read_poisoned_statement.
+Proof.
+  intros flag u e T cannot_change pdc Hpu Hcc Hpr Hdr HL.
+  exact (plain_analysis_within_read_poisoned_g flag u e T cannot_change pdc
+           Hpu Hcc Hpr Hdr (least_tables_ok _ _ HL)
+           (W9P.plain_unit_reads_rest flag u e T pdc Hpu Hpr HL)
+           (W7P.plain_callees_used flag u e T cannot_change pdc Hpu Hcc Hpr
+              HL)).
 Qed.
 
 Ltac finish_w12 :=
@@ -547,7 +579,7 @@ Local Abbreviation P := (solution_of_tables (poisoned_tables F T)).
 Local Abbreviation U := (unused_nodes F T).
 Local Abbreviation AP := (APu F T).
 
-Hypothesis HL : least_solution (fun _ => false) F T.
+Hypothesis HL : tables_ok F T.
 Hypothesis Hok : ∀ g, g ∈ L1 -> fact_ok S AP (rename_fact r g) L.
 Hypothesis Hreads : W9P.reads_rest (fun _ => false) F T = true.
 Hypothesis Hfp : facts_poison_ok (fun _ => false) F T FF = true.
@@ -556,7 +588,7 @@ Lemma sites_met_unused :
   poison_sites_met (fun _ => false) F T FF = true.
 Proof.
   unfold poison_sites_met. apply andb_true_iff. split.
-  - exact (constructor_sites_from T L1 L r AP HL Hok).
+  - exact (constructor_sites_from_g T L1 L r AP HL Hok).
   - apply forallb_forall. intros [[x i] y] Hin.
     cbn [rename_facts f_argument] in Hin.
     apply in_map_iff in Hin as ([[f0 i'] w] & Heq & Hin).
@@ -733,16 +765,41 @@ Qed.
 
 End Unused.
 
-Theorem plain_read_nonvalue_poisoned :
-  plain_read_nonvalue_poisoned_statement.
+(* [plain_read_nonvalue_poisoned_statement] for tables that pass
+   [tables_ok], [reads_rest], [callees_used] and [check_used_code_ids]. *)
+Lemma plain_read_nonvalue_poisoned_g
+    (flag : reaper_preserve_direct_calls) (u : unit_interface) (e : expr)
+    (T : tables) (cannot_change : list node) (pdc : bool) :
+  plain_unit e = true ->
+  (∀ id : code_id,
+     among id (static_names code_ids_bound e) = true ->
+     mem_node (Node_code_id id) cannot_change = true) ->
+  plain_rebuild (traverse_unit flag u e) (solution_of_tables T) pdc
+    (should_preserve_of_flag flag) e
+  = true ->
+  unit_calls_ok (dropped_unused_reached (traverse_unit flag u e) T) e
+  = true ->
+  unit_calls_ok callee_not_constant
+    (first_rebuild flag u e T cannot_change pdc)
+  = true ->
+  tables_ok (traverse_unit flag u e) T ->
+  W9P.reads_rest (fun _ => false) (traverse_unit flag u e) T = true ->
+  callees_used T
+    (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc))
+  = true ->
+  check_used_code_ids T = true ->
+  nonvalue_unused_ok T e = true ->
+  returns_unused_ok (traverse_unit flag u e) T = true ->
+  unused_args_no_usages (traverse_unit flag u e) T = true ->
+  ∃ r : list (node * node),
+    renaming_ok r e = true
+    ∧ analysis_within_read (fun _ => false) r
+        (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc))
+        (traverse_unit flag u e) T
+      = true.
 Proof.
-  intros flag u e T cannot_change pdc Hpu Hcc Hpr Hdr Hcnc HL Hvu Hret Hnu.
-  pose proof (W9P.plain_unit_reads_rest flag u e T pdc Hpu Hpr HL) as Hreads.
-  pose proof (W7P.plain_callees_used flag u e T cannot_change pdc Hpu Hcc Hpr
-                HL) as Hcal.
+  intros Hpu Hcc Hpr Hdr Hcnc HL Hreads Hcal Hcu Hvu Hret Hnu.
   pose proof (W10P.consts_source_unit flag u e Hpu) as Hcs0.
-  pose proof (FlambdaReaperWrapperShapeProofs.traverse_used_code_ids flag
-                (fun _ => false) u e T W5P.no_local_slots HL) as Hcu.
   assert (E1 : first_rebuild flag u e T cannot_change pdc
                = rebuild_unit (traverse_unit flag u e) (solution_of_tables T)
                    pdc e).
@@ -837,8 +894,21 @@ Proof.
     [ | reflexivity ].
   cbn [negb orb]. apply mem_node_In in Ea.
   apply (proj1 (W9PP.in_read _ _ _ _ a)) in Ea as [HaU Hask].
-  exact (W12P.asked_usages T L1 L1' L r _ HL Hok Hk Hv HE Hgood Hret Hcu Ec
+  exact (W12P.asked_usages_g T L1 L1' L r _ HL Hok Hk Hv HE Hgood Hret Hcu Ec
            Hcs HAP a u0 HaU Hask (proj2 (mem_pair_In _ _ _) Hin)).
+Qed.
+
+Theorem plain_read_nonvalue_poisoned :
+  plain_read_nonvalue_poisoned_statement.
+Proof.
+  intros flag u e T cannot_change pdc Hpu Hcc Hpr Hdr Hcnc HL.
+  exact (plain_read_nonvalue_poisoned_g flag u e T cannot_change pdc Hpu Hcc
+           Hpr Hdr Hcnc (least_tables_ok _ _ HL)
+           (W9P.plain_unit_reads_rest flag u e T pdc Hpu Hpr HL)
+           (W7P.plain_callees_used flag u e T cannot_change pdc Hpu Hcc Hpr
+              HL)
+           (FlambdaReaperWrapperShapeProofs.traverse_used_code_ids flag
+              (fun _ => false) u e T W5P.no_local_slots HL)).
 Qed.
 
 (* ======================================================================== *)

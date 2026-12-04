@@ -3073,12 +3073,14 @@ Proof.
     rewrite (Ne fr (proj2 (H _ Hin))). reflexivity.
 Qed.
 
-Theorem plain_reads (flag : reaper_preserve_direct_calls) (u : unit_interface)
-    (e : expr) (T : tables) (pdc : bool) :
+(* The tables need only be closed. *)
+Lemma plain_reads_g (flag : reaper_preserve_direct_calls)
+    (u : unit_interface) (e : expr) (T : tables) (pdc : bool) :
   plain_unit e = true ->
   plain_rebuild (traverse_unit flag u e) (solution_of_tables T) pdc
     (should_preserve_of_flag flag) e = true ->
-  least_solution (fun _ => false) (traverse_unit flag u e) T ->
+  closed (fun _ => false) (graph_of_facts (traverse_unit flag u e))
+    (solution_of_tables T) ->
   unit_params_ok pkn e = true ->
   ∃ Dn : node -> Prop,
     (∀ w, Dn w ->
@@ -3098,11 +3100,10 @@ Theorem plain_reads (flag : reaper_preserve_direct_calls) (u : unit_interface)
          ∨ unread (traverse_unit flag u e) to_ = true ∨ Dn w
          ∨ nu to_ = true).
 Proof.
-  intros Hpu Hpr Hleast Hvu.
+  intros Hpu Hpr Hcl Hvu.
   set (S := solution_of_tables T).
   destruct (unit_reads S (Node_made 1) flag u e pdc eq_refl Hpu Hpr Hvu)
     as (Cn & Un & G & Htop).
-  pose proof (FlambdaReaperLeastProofs.least_closed _ _ _ Hleast) as Hcl.
   rewrite FlambdaReaperCallingConventions.traverse_unit_acc_facts in Hcl |- *.
   set (A := FlambdaReaperCallingConventions.traverse_unit_acc flag u e)
     in *.
@@ -3181,6 +3182,36 @@ Proof.
                                        | _ => []
                                        end) _ H3 (or_introl eq_refl)).
     + right; right; right; right. exact H.
+Qed.
+
+Theorem plain_reads (flag : reaper_preserve_direct_calls) (u : unit_interface)
+    (e : expr) (T : tables) (pdc : bool) :
+  plain_unit e = true ->
+  plain_rebuild (traverse_unit flag u e) (solution_of_tables T) pdc
+    (should_preserve_of_flag flag) e = true ->
+  least_solution (fun _ => false) (traverse_unit flag u e) T ->
+  unit_params_ok pkn e = true ->
+  ∃ Dn : node -> Prop,
+    (∀ w, Dn w ->
+       (∀ fr, (w, fr) ∈ f_alias (traverse_unit flag u e) -> False)
+       ∧ (∀ c fr, (c, w, fr) ∈ f_propagate (traverse_unit flag u e) ->
+            s_has_usage (solution_of_tables T) c = false)
+       ∧ (∀ c fr, (c, w, fr) ∈ f_alias_if_any_source (traverse_unit flag u e)
+            -> False)
+       ∧ (∀ i t, (w, i, t) ∈ f_parameter (traverse_unit flag u e) -> False)
+       ∧ (∀ b i, (b, i, w) ∈ f_parameter (traverse_unit flag u e) -> False)
+       ∧ (∀ f fr, (w, f, fr) ∈ f_constructor (traverse_unit flag u e) -> False)
+       ∧ (∀ f b, (w, f, b) ∈ f_accessor (traverse_unit flag u e) -> Dn b))
+    ∧ (∀ to_ f w, (to_, f, w) ∈ f_accessor (traverse_unit flag u e) ->
+         is_return_field f = true ->
+         s_has_usage (solution_of_tables T) to_ = true
+         ∨ is_return_node (traverse_unit flag u e) to_ = true
+         ∨ unread (traverse_unit flag u e) to_ = true ∨ Dn w
+         ∨ nu to_ = true).
+Proof.
+  intros Hpu Hpr Hleast.
+  exact (plain_reads_g flag u e T pdc Hpu Hpr
+           (FlambdaReaperLeastProofs.least_closed _ _ _ Hleast)).
 Qed.
 
 End NU.

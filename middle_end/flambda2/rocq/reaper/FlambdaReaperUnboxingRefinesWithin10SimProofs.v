@@ -3040,6 +3040,115 @@ Proof.
 Qed.
 
 (* ======================================================================== *)
+(* The fields given poison                                                  *)
+(* ======================================================================== *)
+
+(* What the proofs below read of the tables besides that they are closed:
+   a node passes its any usage to each of its sources, and its usages to
+   each of its sources with no any usage. Least tables have it
+   ([least_tables_ok]), and so do the tables of the compiler's schedule
+   (FlambdaReaperUnboxingRefinesWithin18ValuedProofs.v). *)
+Definition sources_pass (T : tables) : Prop :=
+  ∀ x y : node,
+    s_sources (solution_of_tables T) x y = true ->
+    (s_any_usage (solution_of_tables T) x = true ->
+     s_any_usage (solution_of_tables T) y = true)
+    ∧ (s_any_usage (solution_of_tables T) y = false ->
+       ∀ u, s_usages (solution_of_tables T) x u = true ->
+       s_usages (solution_of_tables T) y u = true).
+
+Definition tables_ok (F : facts) (T : tables) : Prop :=
+  check_closed (fun _ => false) F T = true ∧ sources_pass T.
+
+Section LeastGen.
+
+Variable F : facts.
+Variable T : tables.
+
+Local Abbreviation S := (solution_of_tables T).
+Local Abbreviation P := (solution_of_tables (poisoned_tables F T)).
+Local Abbreviation G := (graph_of_facts F).
+Local Abbreviation U := (unused_nodes F T).
+Local Abbreviation no_local := (fun _ : field => false).
+
+Hypothesis HT : tables_ok F T.
+
+(* A field of [F] given poison where its node or the field has no use,
+   of a node that has a source, meets [poison_constructor_ok]. *)
+Lemma constructor_site_ok_g (b : node) (relation : field) (s : node) :
+  (b, relation, s) ∈ f_constructor F ->
+  s_has_usage S s = false ∨ s_field_used S b relation = false ->
+  s_has_source S b = true -> is_real_field relation = true ->
+  poison_constructor_ok no_local F T b relation Node_all_constants = true.
+Proof.
+  intros Hc Hr Hsrc Hreal.
+  pose proof (FlambdaReaperSolutionProofs.check_closed_sound no_local F T
+                (proj1 HT)) as HS.
+  assert (Hcg : g_constructor G b relation s) by exact Hc.
+  unfold poison_constructor_ok. repeat (apply andb_true_iff; split).
+  - apply node_eqb_refl.
+  - exact Hreal.
+  - apply existsb_exists. exists (b, relation, s).
+    split; [ exact Hc | rewrite node_eqb_refl, field_eqb_refl; reflexivity ].
+  - apply forallb_forall. intros [[t rel'] base] Hin.
+    destruct (field_eqb rel' relation) eqn:Er; [ | reflexivity ].
+    apply field_eqb_eq in Er. subst rel'. cbn [andb].
+    assert (Hag : g_accessor G t relation base) by exact Hin.
+    destruct (s_alias P t Node_all_constants) eqn:Ea;
+      [ rewrite orb_true_r; reflexivity | rewrite orb_false_r ].
+    apply negb_true_iff. apply not_true_is_false. intros Hi.
+    assert (Ht : s_has_usage S t = true).
+    { destruct (s_has_usage S t) eqn:E; [ reflexivity | exfalso ].
+      assert (HtU : t ∈ U).
+      { apply W3P.in_unused. split; [ | exact E ].
+        apply in_app_iff. right. exact (W3P.nodes_accessor F t relation base
+                                          Hin). }
+      rewrite (W3P.P_alias_U F T t HtU) in Ea. discriminate Ea. }
+    apply orb_true_iff in Hi as [Hi | Hi];
+      [ apply orb_true_iff in Hi as [Hi | Hi];
+        [ apply orb_true_iff in Hi as [Hi | Hi] | ] | ];
+      try discriminate Hi;
+      try (rewrite andb_false_l in Hi; discriminate Hi);
+      apply andb_true_iff in Hi as [H1 H2]; apply negb_true_iff in H2.
+    + (* The uses of the field. *)
+      change (s_usages S b base = true) in H1.
+      change (s_any_usage S b = false) in H2.
+      destruct Hr as [Hr | Hr].
+      * pose proof (alias_constructor_usage _ _ _ HS b base relation t s Hcg
+                      H1 H2 Hag) as Hal.
+        rewrite (has_usage_alias _ _ _ HS t s Ht Hal) in Hr. discriminate Hr.
+      * rewrite (field_used_usage _ _ _ HS b relation s base t Hcg H1 Hag Ht)
+          in Hr.
+        discriminate Hr.
+    + (* The sources of the base. *)
+      change (s_sources S base b = true) in H1.
+      destruct (W3P.P_any_source_false F T base H2) as [H2' _].
+      destruct Hr as [Hr | Hr].
+      * pose proof (alias_accessor_source _ _ _ HS base b relation t s Hag
+                      H1 H2' Hcg) as Hal.
+        rewrite (has_usage_alias _ _ _ HS t s Ht Hal) in Hr. discriminate Hr.
+      * assert (Hb : s_any_usage S b = false).
+        { destruct (s_any_usage S b) eqn:E; [ | reflexivity ].
+          rewrite (field_used_any_usage _ _ _ HS b relation s Hcg E eq_refl)
+            in Hr.
+          discriminate Hr. }
+        destruct (proj2 HT base b H1) as [Hsa Hsu].
+        assert (Hbase : s_any_usage S base = false).
+        { destruct (s_any_usage S base) eqn:E; [ | reflexivity ].
+          rewrite (Hsa eq_refl) in Hb. discriminate Hb. }
+        pose proof (usages_accessor _ _ _ HS t relation base Hag Hbase)
+          as Hub.
+        pose proof (Hsu Hb base Hub) as Hu.
+        rewrite (field_used_usage _ _ _ HS b relation s base t Hcg Hu Hag Ht)
+          in Hr.
+        discriminate Hr.
+  - exact (W3P.P_has_source_S F T b Hsrc).
+  - rewrite andb_false_r. reflexivity.
+Qed.
+
+End LeastGen.
+
+(* ======================================================================== *)
 (* The fields given poison, in the least tables                             *)
 (* ======================================================================== *)
 
@@ -3112,80 +3221,23 @@ Proof.
   exact (usages_alias _ _ _ least_closed to_ from u Hu Ht Ha Hf).
 Qed.
 
-(* A field of [F] given poison where its node or the field has no use,
-   of a node that has a source, meets [poison_constructor_ok]. *)
+(* The least tables pass the sources. *)
+Lemma least_tables_ok : tables_ok F T.
+Proof.
+  split; [ exact (proj1 HL) | ].
+  intros x y H.
+  pose proof (proj2 HL (FlambdaReaperLeastSpec.Atom_sources x y) H) as Hd.
+  split.
+  - exact (sources_any_usage _ Hd).
+  - exact (sources_usages _ Hd).
+Qed.
+
 Lemma constructor_site_ok (b : node) (relation : field) (s : node) :
   (b, relation, s) ∈ f_constructor F ->
   s_has_usage S s = false ∨ s_field_used S b relation = false ->
   s_has_source S b = true -> is_real_field relation = true ->
   poison_constructor_ok no_local F T b relation Node_all_constants = true.
-Proof.
-  intros Hc Hr Hsrc Hreal.
-  pose proof least_closed as HS.
-  assert (Hcg : g_constructor G b relation s) by exact Hc.
-  unfold poison_constructor_ok. repeat (apply andb_true_iff; split).
-  - apply node_eqb_refl.
-  - exact Hreal.
-  - apply existsb_exists. exists (b, relation, s).
-    split; [ exact Hc | rewrite node_eqb_refl, field_eqb_refl; reflexivity ].
-  - apply forallb_forall. intros [[t rel'] base] Hin.
-    destruct (field_eqb rel' relation) eqn:Er; [ | reflexivity ].
-    apply field_eqb_eq in Er. subst rel'. cbn [andb].
-    assert (Hag : g_accessor G t relation base) by exact Hin.
-    destruct (s_alias P t Node_all_constants) eqn:Ea;
-      [ rewrite orb_true_r; reflexivity | rewrite orb_false_r ].
-    apply negb_true_iff. apply not_true_is_false. intros Hi.
-    assert (Ht : s_has_usage S t = true).
-    { destruct (s_has_usage S t) eqn:E; [ reflexivity | exfalso ].
-      assert (HtU : t ∈ U).
-      { apply W3P.in_unused. split; [ | exact E ].
-        apply in_app_iff. right. exact (W3P.nodes_accessor F t relation base
-                                          Hin). }
-      rewrite (W3P.P_alias_U F T t HtU) in Ea. discriminate Ea. }
-    apply orb_true_iff in Hi as [Hi | Hi];
-      [ apply orb_true_iff in Hi as [Hi | Hi];
-        [ apply orb_true_iff in Hi as [Hi | Hi] | ] | ];
-      try discriminate Hi;
-      try (rewrite andb_false_l in Hi; discriminate Hi);
-      apply andb_true_iff in Hi as [H1 H2]; apply negb_true_iff in H2.
-    + (* The uses of the field. *)
-      change (s_usages S b base = true) in H1.
-      change (s_any_usage S b = false) in H2.
-      destruct Hr as [Hr | Hr].
-      * pose proof (alias_constructor_usage _ _ _ HS b base relation t s Hcg
-                      H1 H2 Hag) as Hal.
-        rewrite (has_usage_alias _ _ _ HS t s Ht Hal) in Hr. discriminate Hr.
-      * rewrite (field_used_usage _ _ _ HS b relation s base t Hcg H1 Hag Ht)
-          in Hr.
-        discriminate Hr.
-    + (* The sources of the base. *)
-      change (s_sources S base b = true) in H1.
-      destruct (W3P.P_any_source_false F T base H2) as [H2' _].
-      destruct Hr as [Hr | Hr].
-      * pose proof (alias_accessor_source _ _ _ HS base b relation t s Hag
-                      H1 H2' Hcg) as Hal.
-        rewrite (has_usage_alias _ _ _ HS t s Ht Hal) in Hr. discriminate Hr.
-      * assert (Hb : s_any_usage S b = false).
-        { destruct (s_any_usage S b) eqn:E; [ | reflexivity ].
-          rewrite (field_used_any_usage _ _ _ HS b relation s Hcg E eq_refl)
-            in Hr.
-          discriminate Hr. }
-        pose proof (proj2 HL (FlambdaReaperLeastSpec.Atom_sources base b) H1)
-          as Hd.
-        assert (Hbase : s_any_usage S base = false).
-        { destruct (s_any_usage S base) eqn:E; [ | reflexivity ].
-          pose proof (sources_any_usage _ Hd) as Hsa. cbn iota in Hsa.
-          rewrite (Hsa E) in Hb. discriminate Hb. }
-        pose proof (usages_accessor _ _ _ HS t relation base Hag Hbase)
-          as Hub.
-        pose proof (sources_usages _ Hd) as Hsu. cbn iota in Hsu.
-        pose proof (Hsu Hb base Hub) as Hu.
-        rewrite (field_used_usage _ _ _ HS b relation s base t Hcg Hu Hag Ht)
-          in Hr.
-        discriminate Hr.
-  - exact (W3P.P_has_source_S F T b Hsrc).
-  - rewrite andb_false_r. reflexivity.
-Qed.
+Proof. exact (constructor_site_ok_g F T least_tables_ok b relation s). Qed.
 
 End Least.
 
@@ -3248,10 +3300,10 @@ Proof.
 Qed.
 
 (* The fields given poison, from the facts related by a renaming. *)
-Lemma constructor_sites_from (T : tables) (L1 L : list fact)
+Lemma constructor_sites_from_g (T : tables) (L1 L : list fact)
     (r : list (node * node)) (AP : node -> Prop) :
-  FlambdaReaperLeastSpec.least_solution (fun _ => false) (facts_of_list L) T
-  -> (∀ g, g ∈ L1 -> fact_ok (solution_of_tables T) AP (rename_fact r g) L)
+  tables_ok (facts_of_list L) T ->
+  (∀ g, g ∈ L1 -> fact_ok (solution_of_tables T) AP (rename_fact r g) L)
   -> constructor_sites_met (fun _ => false) (facts_of_list L) T
        (rename_facts r (facts_of_list L1))
      = true.
@@ -3265,14 +3317,48 @@ Proof.
   - apply orb_true_iff. left. apply inb_true, fol_constructor. exact H.
   - apply orb_true_iff. right.
     inversion Hp as [ | | b' fl s Hs Hsrc Hreal | | ]. subst.
-    apply (constructor_site_ok (facts_of_list L) T HL _ _ s);
+    apply (constructor_site_ok_g (facts_of_list L) T HL _ _ s);
       [ apply fol_constructor; exact Hg | exact Hs | exact Hsrc
       | exact Hreal ].
+Qed.
+
+Lemma constructor_sites_from (T : tables) (L1 L : list fact)
+    (r : list (node * node)) (AP : node -> Prop) :
+  FlambdaReaperLeastSpec.least_solution (fun _ => false) (facts_of_list L) T
+  -> (∀ g, g ∈ L1 -> fact_ok (solution_of_tables T) AP (rename_fact r g) L)
+  -> constructor_sites_met (fun _ => false) (facts_of_list L) T
+       (rename_facts r (facts_of_list L1))
+     = true.
+Proof.
+  intros HL.
+  exact (constructor_sites_from_g T L1 L r AP
+           (least_tables_ok (facts_of_list L) T HL)).
 Qed.
 
 (* Where no argument is given poison, the arguments of the first rebuilt
    unit, renamed, are the unit's, and the conditions of
    [poison_sites_met] hold. *)
+Lemma sites_met_from_g (T : tables) (L1 L : list fact)
+    (r : list (node * node)) :
+  tables_ok (facts_of_list L) T ->
+  (∀ g, g ∈ L1 -> fact_ok (solution_of_tables T) (fun _ => False)
+       (rename_fact r g) L)
+  -> poison_sites_met (fun _ => false) (facts_of_list L) T
+       (rename_facts r (facts_of_list L1))
+     = true.
+Proof.
+  intros HL Hok. unfold poison_sites_met. apply andb_true_iff. split.
+  - exact (constructor_sites_from_g T L1 L r (fun _ => False) HL Hok).
+  - apply forallb_forall. intros [[x i] y] Hin.
+    cbn [rename_facts f_argument] in Hin.
+    apply in_map_iff in Hin as ([[f0 i'] w] & Heq & Hin).
+    injection Heq as <- <- <-. apply fol_argument in Hin.
+    destruct (Hok _ Hin) as [H | (g & Hg & Hp)]; cbn [rename_fact map_fact]
+      in *.
+    + apply orb_true_iff. left. apply inb_true, fol_argument. exact H.
+    + exfalso. inversion Hp as [ | | | s i'' w' HA | ]. exact HA.
+Qed.
+
 Lemma sites_met_from (T : tables) (L1 L : list fact)
     (r : list (node * node)) :
   FlambdaReaperLeastSpec.least_solution (fun _ => false) (facts_of_list L) T
@@ -3282,16 +3368,8 @@ Lemma sites_met_from (T : tables) (L1 L : list fact)
        (rename_facts r (facts_of_list L1))
      = true.
 Proof.
-  intros HL Hok. unfold poison_sites_met. apply andb_true_iff. split.
-  - exact (constructor_sites_from T L1 L r (fun _ => False) HL Hok).
-  - apply forallb_forall. intros [[x i] y] Hin.
-    cbn [rename_facts f_argument] in Hin.
-    apply in_map_iff in Hin as ([[f0 i'] w] & Heq & Hin).
-    injection Heq as <- <- <-. apply fol_argument in Hin.
-    destruct (Hok _ Hin) as [H | (g & Hg & Hp)]; cbn [rename_fact map_fact]
-      in *.
-    + apply orb_true_iff. left. apply inb_true, fol_argument. exact H.
-    + exfalso. inversion Hp as [ | | | s i'' w' HA | ]. exact HA.
+  intros HL.
+  exact (sites_met_from_g T L1 L r (least_tables_ok (facts_of_list L) T HL)).
 Qed.
 
 (* The statement [plain_analysis_within_statement] of

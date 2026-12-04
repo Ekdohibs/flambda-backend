@@ -147,6 +147,22 @@ Proof. intros H Hx. rewrite forallb_forall in H. exact (H x Hx). Qed.
 (* The variables of [NV] have no usages                                     *)
 (* ======================================================================== *)
 
+(* The variables of [NV] have no usages in tables in which no node of
+   [NV] has a usage. *)
+Lemma no_usages_nv_of_claims (T : tables) (NV : list variable) :
+  (∀ n u, s_usages (solution_of_tables T) n u = true ->
+     nv_node NV n = true -> False) ->
+  ∀ x, among x NV = true -> no_usages T (Node_variable x) = true.
+Proof.
+  intros Hc x Hx. unfold no_usages. apply forallb_forall. intros [y u] Hin.
+  cbv beta iota. destruct (node_eqb y (Node_variable x)) eqn:E;
+    [ | reflexivity ].
+  exfalso. apply node_eqb_eq in E. subst y.
+  apply (Hc (Node_variable x) u); [ | exact Hx ].
+  change (mem_pair (Node_variable x) u (t_usages T) = true).
+  apply mem_pair_In. exact Hin.
+Qed.
+
 Section Isolated.
 
 Variable F : facts.
@@ -251,14 +267,9 @@ Qed.
 Lemma no_usages_nv (x : variable) :
   among x NV = true -> no_usages T (Node_variable x) = true.
 Proof.
-  intros Hx. unfold no_usages. apply forallb_forall. intros [y u] Hin.
-  cbv beta iota. destruct (node_eqb y (Node_variable x)) eqn:E;
-    [ | reflexivity ].
-  exfalso. apply node_eqb_eq in E. subst y.
-  assert (Hu : holds Sol (Atom_usages (Node_variable x) u) = true).
-  { change (mem_pair (Node_variable x) u (t_usages T) = true).
-    apply mem_pair_In. exact Hin. }
-  exact (nv_claim_holds _ (LP.least_derivable _ F T Hleast _ Hu) Hx).
+  apply (no_usages_nv_of_claims T NV). intros n u Hu.
+  exact (nv_claim_holds (Atom_usages n u)
+           (LP.least_derivable _ F T Hleast (Atom_usages n u) Hu)).
 Qed.
 
 End Isolated.
@@ -305,13 +316,17 @@ Proof.
     + intros y Hy. apply HP. apply in_or_app. right. exact Hy.
 Qed.
 
-Theorem nonvalue_unused_of_isolated : nonvalue_unused_of_isolated_statement.
+(* [nonvalue_unused_ok] where the variables of other kinds than values
+   have no usages. *)
+Lemma nonvalue_unused_of_no_usages (T : tables) (e : expr) :
+  (∀ x, among x (unit_nonvalue_vars e) = true ->
+     no_usages T (Node_variable x) = true) ->
+  nonvalue_unused_ok T e = true.
 Proof.
-  intros F T e HL Hiso. unfold nonvalue_unused_ok.
+  intros Hno. unfold nonvalue_unused_ok.
   assert (HP : ∀ x, x ∈ unit_nonvalue_vars e ->
                  no_usages T (Node_variable x) = true).
-  { intros x Hx. apply (no_usages_nv F T HL _ Hiso).
-    apply among_In. exact Hx. }
+  { intros x Hx. apply Hno. apply among_In. exact Hx. }
   destruct (params_of_vars (fun x => no_usages T (Node_variable x)))
     as [He _].
   destruct e; try (apply He; exact HP).
@@ -322,6 +337,12 @@ Proof.
     intros x Hx. apply HP. apply in_or_app. left. apply in_flat_map.
     exists (Bind_code id c). split; [ exact Hb | exact Hx ].
   - apply He. intros x Hx. apply HP. apply in_or_app. right. exact Hx.
+Qed.
+
+Theorem nonvalue_unused_of_isolated : nonvalue_unused_of_isolated_statement.
+Proof.
+  intros F T e HL Hiso.
+  exact (nonvalue_unused_of_no_usages T e (no_usages_nv F T HL _ Hiso)).
 Qed.
 
 (* ======================================================================== *)

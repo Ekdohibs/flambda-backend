@@ -41,8 +41,7 @@
    (FlambdaReaperScheduleProofs.stage_ind), the tuples read by a rule
    being in the tables. [plain_reads] of
    FlambdaReaperUnboxingRefinesWithin11ReadsProofs.v reads only that the
-   tables are closed; its proof is copied with the tables of the schedule
-   ([sched_plain_reads]). *)
+   tables are closed; [sched_plain_reads] is [plain_reads_g] there. *)
 
 From Stdlib Require Import ZArith List Bool.
 From OxCamlStdlib Require Import OxCamlLogic OxCamlList.
@@ -77,10 +76,23 @@ From OxCamlFlambda2 Require FlambdaReaperLeastProofs
   FlambdaReaperUnboxingRefinesWithin10Proofs
   FlambdaReaperUnboxingRefinesWithin11IsolatedProofs
   FlambdaReaperUnboxingRefinesWithin11ReadsProofs
-  FlambdaReaperScheduleProofs.
+  FlambdaReaperScheduleProofs FlambdaReaperUnboxingRefinesWithin11Proofs.
 From OxCamlFlambda2 Require Import FlambdaReaperScheduleSpec
   FlambdaReaperUnboxingRefinesWithin11ReadsProofs.
 Import ListNotations.
+
+(* Abbreviations of the names this file uses from other modules: an
+   alias of a module would copy its whole signature into this file. *)
+Module W11P.
+  Import FlambdaReaperUnboxingRefinesWithin11Proofs.
+  Abbreviation dead_set := dead_set (only parsing).
+  Abbreviation dead_claim := dead_claim (only parsing).
+  Abbreviation ret_claim := ret_claim (only parsing).
+  Abbreviation iso_parts := iso_parts (only parsing).
+  Abbreviation dead_no_constructor := dead_no_constructor (only parsing).
+  Abbreviation returns_unused_of_claims :=
+    returns_unused_of_claims (only parsing).
+End W11P.
 
 Ltac unfold_rels :=
   cbn [graph_of_facts solution_of_tables holds g_alias g_use g_accessor
@@ -134,88 +146,11 @@ Theorem sched_plain_reads (flag : reaper_preserve_direct_calls)
          ∨ is_return_node (traverse_unit flag u e) to_ = true
          ∨ unread (traverse_unit flag u e) to_ = true ∨ Dn w).
 Proof.
-  intros Hpu Hpr Hleast Hvu.
-  set (S := solution_of_tables T).
-  destruct (unit_reads S (Node_made 1) flag u e pdc eq_refl Hpu Hpr Hvu)
-    as (Cn & Un & G & Htop).
-  pose proof (FlambdaReaperSolutionProofs.check_closed_sound _ _ _
-                (proj2 Hleast)) as Hcl.
-  rewrite FlambdaReaperCallingConventions.traverse_unit_acc_facts in Hcl |- *.
-  set (A := FlambdaReaperCallingConventions.traverse_unit_acc flag u e)
-    in *.
-  destruct G as (G1 & _).
-  assert (Gc : ∀ g, g ∈ acc_facts A -> goodC Cn Un g)
-    by (intros g Hg; exact (proj1 (G1 g Hg))).
-  set (Fl := facts_of_list (acc_facts A)) in *.
-  assert (Hany : ∀ x, Fact_any_usage x ∈ acc_facts A ->
-            s_has_usage S x = true).
-  { intros x Hx. apply (has_usage_any _ _ _ Hcl).
-    apply (any_usage_input _ _ _ Hcl). cbn [graph_of_facts g_any_usage].
-    exact (to_fol _ _ _ (fun fct => match fct with
-                                     | Fact_any_usage x => [x]
-                                     | _ => []
-                                     end) x Hx (or_introl eq_refl)). }
-  exists (fun w => ∃ id, s_has_usage S (Node_code_id id) = false ∧ Cn w id).
-  split.
-  - intros w (id & Hid & Hw).
-    split; [ | split; [ | split; [ | split; [ | split; [ | split ] ] ] ] ].
-    + intros fr Hin. apply fol_alias in Hin. apply (proj1 (Gc _ Hin)).
-      exists id. exact Hw.
-    + intros c fr Hin. apply fol_propagate in Hin.
-      rewrite (proj1 (Gc _ Hin) id Hw). exact Hid.
-    + intros c fr Hin. apply fol_if_any_source in Hin.
-      apply (proj1 (Gc _ Hin)). exists id. exact Hw.
-    + intros i t Hin. apply fol_parameter in Hin.
-      apply (proj1 (Gc _ Hin)). exists id. exact Hw.
-    + intros b i Hin. apply fol_parameter in Hin.
-      apply (proj2 (Gc _ Hin)). exists id. exact Hw.
-    + intros f fr Hin. apply fol_constructor in Hin.
-      apply (proj1 (Gc _ Hin)). exists id. exact Hw.
-    + intros f b Hin. apply fol_accessor in Hin.
-      exists id. split; [ exact Hid | exact (proj1 (Gc _ Hin) id Hw) ].
-  - intros to_ f w Hin Hf. apply fol_accessor in Hin.
-    destruct (G1 _ Hin) as (_ & Ra & _).
-    destruct f; try discriminate Hf. cbn [RA] in Ra.
-    destruct Ra as [H | [H | [H | [(b & k & H) | [H | [(id & H1 & H2)
-                   | (c & nw & H1 & H2 & H3)]]]]]].
-    + left. exact H.
-    + left. subst to_. exact (Hany _ Htop).
-    + left. exact (Hany _ H).
-    + right; left. unfold is_return_node. apply existsb_exists.
-      exists (b, Field_return_of_call k, to_). split.
-      * exact (to_fol _ _ _ (fun fct => match fct with
-                                        | Fact_constructor b f x => [(b, f, x)]
-                                        | _ => []
-                                        end) _ H (or_introl eq_refl)).
-      * cbn. apply node_eqb_refl.
-    + right; right; left. exact (unread_of_good S (Node_made 1) Cn Un _ to_ Gc
-      H).
-    + destruct (s_has_usage S (Node_code_id id)) eqn:Eh.
-      * left. apply (has_usage_any _ _ _ Hcl).
-        apply (any_usage_use _ _ _ Hcl (Node_code_id id) to_ Eh).
-        cbn [graph_of_facts g_use].
-        exact (to_fol _ _ _ (fun fct => match fct with
-                                         | Fact_use x y => [(x, y)]
-                                         | _ => []
-                                         end) _ H1 (or_introl eq_refl)).
-      * right; right; right. exists id. split; [ exact Eh | exact H2 ].
-    + left.
-      pose proof (Hany c H1) as Hc.
-      assert (Hn : s_has_usage S nw = true).
-      { apply (has_usage_accessor _ _ _ Hcl c Field_code_id_of_call_witness
-                 nw Hc).
-        cbn [graph_of_facts g_accessor].
-        exact (to_fol _ _ _ (fun fct => match fct with
-                                         | Fact_accessor x f y => [(x, f, y)]
-                                         | _ => []
-                                         end) _ H2 (or_introl eq_refl)). }
-      apply (has_usage_accessor _ _ _ Hcl nw
-               (Field_call_witness Unknown_arity_code_pointer) to_ Hn).
-      cbn [graph_of_facts g_accessor].
-      exact (to_fol _ _ _ (fun fct => match fct with
-                                       | Fact_accessor x f y => [(x, f, y)]
-                                       | _ => []
-                                       end) _ H3 (or_introl eq_refl)).
+  intros Hpu Hpr Hleast.
+  exact (FlambdaReaperUnboxingRefinesWithin11ReadsProofs.plain_reads_g flag u
+           e T pdc Hpu Hpr
+           (FlambdaReaperSolutionProofs.check_closed_sound _ _ _
+              (proj2 Hleast))).
 Qed.
 (* ======================================================================== *)
 (* The returns of the witnesses, in the tables of the schedule              *)
@@ -275,79 +210,21 @@ Proof.
   exists f, s, V. split; [ exact Hincl | exact Hc ].
 Qed.
 
-(* A node that nothing reaches. *)
-Inductive dead (w : node) : Prop :=
-  | dead_intro :
-      (∀ fr, (w, fr) ∈ f_alias F -> False) ->
-      (∀ c fr, (c, w, fr) ∈ f_propagate F -> s_has_usage Sol c = false) ->
-      (∀ c fr, (c, w, fr) ∈ f_alias_if_any_source F -> False) ->
-      (∀ i t, (w, i, t) ∈ f_parameter F -> False) ->
-      (∀ b i, (b, i, w) ∈ f_parameter F -> False) ->
-      (∀ f fr, (w, f, fr) ∈ f_constructor F -> False) ->
-      (∀ f b, (w, f, b) ∈ f_accessor F -> dead b) ->
-      dead w.
-
-Lemma dead_read_dead (fuel : nat) :
-  ∀ w, dead_read fuel F Sol w = true -> dead w.
-Proof.
-  induction fuel as [ | fuel IH]; intros w H; [ discriminate H | ].
-  cbn [dead_read] in H. split_tests H.
-  constructor.
-  - intros fr Hin. pose proof (forallb_at _ _ _ H Hin) as E. cbn in E.
-    rewrite node_eqb_refl in E. cbn in E. discriminate E.
-  - intros c fr Hin. pose proof (forallb_at _ _ _ H4 Hin) as E. cbn in E.
-    rewrite node_eqb_refl in E. cbn in E. apply negb_true_iff in E.
-    exact E.
-  - intros c fr Hin. pose proof (forallb_at _ _ _ H3 Hin) as E. cbn in E.
-    rewrite node_eqb_refl in E. cbn in E. discriminate E.
-  - intros i t Hin. pose proof (forallb_at _ _ _ H2 Hin) as E. cbn in E.
-    rewrite node_eqb_refl, orb_true_r in E. cbn in E. discriminate E.
-  - intros b i Hin. pose proof (forallb_at _ _ _ H2 Hin) as E. cbn in E.
-    rewrite node_eqb_refl in E. cbn in E. discriminate E.
-  - intros f fr Hin. pose proof (forallb_at _ _ _ H1 Hin) as E. cbn in E.
-    rewrite node_eqb_refl in E. cbn in E. discriminate E.
-  - intros f b Hin. pose proof (forallb_at _ _ _ H0 Hin) as E. cbn in E.
-    rewrite node_eqb_refl in E. exact (IH b E).
-Qed.
-
-(* A set of nodes that nothing reaches. *)
-Definition dead_set (Dn : node -> Prop) : Prop :=
-  ∀ w, Dn w ->
-    (∀ fr, (w, fr) ∈ f_alias F -> False)
-    ∧ (∀ c fr, (c, w, fr) ∈ f_propagate F -> s_has_usage Sol c = false)
-    ∧ (∀ c fr, (c, w, fr) ∈ f_alias_if_any_source F -> False)
-    ∧ (∀ i t, (w, i, t) ∈ f_parameter F -> False)
-    ∧ (∀ b i, (b, i, w) ∈ f_parameter F -> False)
-    ∧ (∀ f fr, (w, f, fr) ∈ f_constructor F -> False)
-    ∧ (∀ f b, (w, f, b) ∈ f_accessor F -> Dn b).
-
-Lemma dead_set_dead : dead_set dead.
-Proof.
-  intros w Hw. destruct Hw as [h1 h2 h3 h4 h5 h6 h7].
-  exact (conj h1 (conj h2 (conj h3 (conj h4 (conj h5 (conj h6 h7)))))).
-Qed.
-
-
 Section Dead.
 
 Variable Dn : node -> Prop.
-Hypothesis HDn : dead_set Dn.
+Hypothesis HDn : W11P.dead_set F T Dn.
 
-Definition dead_claim (a : atom) : Prop :=
-  match a with
-  | Atom_alias to_ _ => Dn to_ -> False
-  | Atom_sources x _ => Dn x -> False
-  | Atom_usages b x => Dn x -> b = x
-  | _ => True
-  end.
-
-Lemma dead_claim_holds (a : atom) : holds Sol a = true -> dead_claim a.
+Lemma dead_claim_holds (a : atom) :
+  holds Sol a = true -> W11P.dead_claim Dn a.
 Proof.
   intros Ha.
   apply (FlambdaReaperScheduleProofs.stage_ind (fun _ => false) F T
-           dead_claim); [ | exact (proj1 Hsched) | exact Ha ].
+           (W11P.dead_claim Dn)); [ | exact (proj1 Hsched) | exact Ha ].
   intros f s U a0 HU Hincl IH Hcn.
-  destruct Hcn; cbn [dead_claim] in *; try exact I;
+  destruct Hcn;
+    cbn [FlambdaReaperUnboxingRefinesWithin11Proofs.dead_claim] in *;
+    try exact I;
     intros Hx; try reflexivity;
     pose proof (HDn _ Hx) as (h1 & h2 & h3 & h4 & h5 & h6 & h7); unfold_rels.
   - (* alias_input *) eauto.
@@ -385,13 +262,6 @@ Proof. intros Hx Hd. exact (dead_claim_holds _ Hd Hx). Qed.
 Lemma dead_no_sources (x s : node) :
   Dn x -> holds Sol (Atom_sources x s) = true -> False.
 Proof. intros Hx Hd. exact (dead_claim_holds _ Hd Hx). Qed.
-
-Lemma dead_no_constructor (w : node) (f : field) (fr : node) :
-  Dn w -> (w, f, fr) ∈ f_constructor F -> False.
-Proof.
-  intros Hw Hc.
-  exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (HDn _ Hw)))))) _ _ Hc).
-Qed.
 
 End Dead.
 
@@ -436,63 +306,30 @@ Qed.
 Section Returns.
 
 Variable Dn : node -> Prop.
-Hypothesis HDn : dead_set Dn.
+Hypothesis HDn : W11P.dead_set F T Dn.
 Hypothesis Hiso : returns_isolated F = true.
 Hypothesis Hrr :
   ∀ to_ f w, (to_, f, w) ∈ f_accessor F -> is_return_field f = true ->
     s_has_usage Sol to_ = true ∨ is_return_node F to_ = true
     ∨ unread F to_ = true ∨ Dn w.
 
-Lemma iso_parts :
-  (∀ t f b, (t, f, b) ∈ f_accessor F -> is_return_node F b = false)
-  ∧ (∀ fr i b, (fr, i, b) ∈ f_argument F -> is_return_node F fr = false)
-  ∧ (∀ fr i b, (fr, i, b) ∈ f_argument F -> is_return_node F b = false)
-  ∧ (∀ t fr, (t, fr) ∈ f_alias F -> is_return_node F fr = false)
-  ∧ (∀ c t fr, (c, t, fr) ∈ f_propagate F -> is_return_node F fr = false)
-  ∧ (∀ c t fr, (c, t, fr) ∈ f_alias_if_any_source F ->
-       is_return_node F fr = false)
-  ∧ (∀ b f fr, (b, f, fr) ∈ f_constructor F -> is_return_field f = false ->
-       is_return_node F fr = false).
+Lemma ret_claim_holds (a : atom) :
+  holds Sol a = true -> W11P.ret_claim F T a.
 Proof.
-  pose proof Hiso as H. unfold returns_isolated in H. split_tests H.
-  repeat split.
-  - intros t f b Hin. pose proof (forallb_at _ _ _ H Hin) as E. cbn in E.
-    apply negb_true_iff in E. exact E.
-  - intros fr i b Hin. pose proof (forallb_at _ _ _ H4 Hin) as E. cbn in E.
-    apply negb_true_iff, orb_false_iff in E. exact (proj1 E).
-  - intros fr i b Hin. pose proof (forallb_at _ _ _ H4 Hin) as E. cbn in E.
-    apply negb_true_iff, orb_false_iff in E. exact (proj2 E).
-  - intros t fr Hin. pose proof (forallb_at _ _ _ H3 Hin) as E. cbn in E.
-    apply negb_true_iff in E. exact E.
-  - intros c t fr Hin. pose proof (forallb_at _ _ _ H2 Hin) as E. cbn in E.
-    apply negb_true_iff in E. exact E.
-  - intros c t fr Hin. pose proof (forallb_at _ _ _ H1 Hin) as E. cbn in E.
-    apply negb_true_iff in E. exact E.
-  - intros b f fr Hin Hf. pose proof (forallb_at _ _ _ H0 Hin) as E. cbn in E.
-    rewrite Hf in E. apply negb_true_iff in E. exact E.
-Qed.
-
-Definition ret_claim (a : atom) : Prop :=
-  match a with
-  | Atom_usages n _ =>
-    is_return_node F n = true -> s_has_usage Sol n = false -> False
-  | _ => True
-  end.
-
-Lemma ret_claim_holds (a : atom) : holds Sol a = true -> ret_claim a.
-Proof.
-  destruct iso_parts as (Ia & Ig1 & Ig2 & Ial & Ip & Ii & Ic).
+  destruct (W11P.iso_parts F Hiso) as (Ia & Ig1 & Ig2 & Ial & Ip & Ii & Ic).
   intros Ha.
   apply (FlambdaReaperScheduleProofs.stage_ind (fun _ => false) F T
-           ret_claim); [ | exact (proj1 Hsched) | exact Ha ].
+           (W11P.ret_claim F T)); [ | exact (proj1 Hsched) | exact Ha ].
   intros f s U a0 HU Hincl IH Hcn.
-  destruct Hcn; cbn [ret_claim] in *; try exact I; intros Hr Hn.
+  destruct Hcn; cbn [FlambdaReaperUnboxingRefinesWithin11Proofs.ret_claim] in *;
+    try exact I; intros Hr Hn.
   - (* usages_accessor *)
     unfold_rels. rewrite (Ia _ _ _ H0) in Hr. discriminate Hr.
   - (* usages_argument *)
     unfold_rels. rewrite (Ig2 _ _ _ H0) in Hr. discriminate Hr.
   - (* usages_alias *)
-    pose proof (IH (Atom_usages to_ usage) H0) as IH0. cbn [ret_claim] in IH0.
+    pose proof (IH (Atom_usages to_ usage) H0) as IH0.
+    cbn [FlambdaReaperUnboxingRefinesWithin11Proofs.ret_claim] in IH0.
     pose proof (Hincl (Atom_usages to_ usage) H0) as Hut.
     pose proof (Hincl (Atom_alias to_ from) H2) as Hal. cbn [holds] in Hal.
     assert (Hnt : s_has_usage Sol to_ = false).
@@ -535,7 +372,7 @@ Proof.
         | exact (unread_no_usages _ _ E Hut)
         | pose proof (dead_no_usages Dn HDn _ _ E Hbu) as Eb;
           rewrite <- Eb in E;
-          exact (dead_no_constructor Dn HDn _ _ _ E Hc0) ]
+          exact (W11P.dead_no_constructor F T Dn HDn _ _ _ E Hc0) ]
       end.
     + discriminate.
     + match goal with
@@ -565,22 +402,6 @@ Qed.
 
 End Returns.
 
-Lemma rr_parts (Hrr : return_reads_ok F T = true)
-    (to_ : node) (f : field) (w : node) :
-  (to_, f, w) ∈ f_accessor F -> is_return_field f = true ->
-  s_has_usage Sol to_ = true ∨ is_return_node F to_ = true
-  ∨ unread F to_ = true ∨ dead w.
-Proof.
-  intros Hin Hf. pose proof (forallb_at _ _ _ Hrr Hin) as E.
-  cbv beta iota zeta in E. rewrite Hf in E. cbv iota in E.
-  apply orb_true_iff in E as [E | E].
-  - apply orb_true_iff in E as [E | E].
-    + apply orb_true_iff in E as [E | E]; [ left; exact E | ].
-      right; left; exact E.
-    + right; right; left; exact E.
-  - right; right; right. exact (dead_read_dead _ _ E).
-Qed.
-
 End Graph.
 
 (* The class of the statements, with a set of nodes that nothing reaches in
@@ -589,26 +410,15 @@ Lemma sched_returns_unused_of_set (F : facts) (T : tables)
     (Dn : node -> Prop) :
   schedule_solution (fun _ => false) F T ->
   returns_isolated F = true ->
-  dead_set F T Dn ->
+  W11P.dead_set F T Dn ->
   (∀ to_ f w, (to_, f, w) ∈ f_accessor F -> is_return_field f = true ->
      s_has_usage (solution_of_tables T) to_ = true
      ∨ is_return_node F to_ = true ∨ unread F to_ = true ∨ Dn w) ->
   returns_unused_ok F T = true.
 Proof.
-  intros Hsched Hiso HDn Hrr. unfold returns_unused_ok.
-  apply forallb_forall. intros [[b relation] n] Hin. cbv beta iota.
-  destruct relation; try reflexivity.
-  destruct (s_has_usage (solution_of_tables T) n) eqn:En; [ reflexivity | ].
-  cbn [orb]. apply forallb_forall. intros [x y] Hxy. cbv beta iota.
-  destruct (node_eqb x n) eqn:Ex; [ | reflexivity ]. exfalso.
-  apply node_eqb_eq in Ex. subst x.
-  assert (Hu : holds (solution_of_tables T) (Atom_usages n y) = true).
-  { change (mem_pair n y (t_usages T) = true). apply mem_pair_In.
-    exact Hxy. }
-  apply (ret_claim_holds F T Hsched Dn HDn Hiso Hrr _ Hu); [ | exact En ].
-  unfold is_return_node. apply existsb_exists.
-  exists (b, Field_return_of_call r, n). split; [ exact Hin | ].
-  cbn. apply node_eqb_refl.
+  intros Hsched Hiso HDn Hrr. apply W11P.returns_unused_of_claims.
+  intros n y Hu.
+  exact (ret_claim_holds F T Hsched Dn HDn Hiso Hrr (Atom_usages n y) Hu).
 Qed.
 
 (* [plain_returns_unused_statement] for the tables of the schedule. *)

@@ -36,11 +36,12 @@
    chain, the closed tables carry any source, sources, uses and usages as
    in FlambdaReaperUnboxingRefinesWithin13Proofs.v.
 
-   [sched_reach_same]: [reach_same] of
-   FlambdaReaperUnboxingRefinesWithin15Proofs.v with these chains; where
+   [sched_reach_same]: [reach_same_g] of
+   FlambdaReaperUnboxingRefinesWithin15Proofs.v with these chains (where
    the witness [k] is a source of [x], [x] has no any source, for else the
    rule [witness_any_source_usage] would reach [k], which has [x] among
-   its usages. The statements follow as in
+   its usages), and so is [sched_reached_positions_ok]
+   ([reached_positions_ok_g]). The statements follow as in
    FlambdaReaperUnboxingRefinesWithin15Proofs.v and
    FlambdaReaperUnboxingRefinesWithin17Proofs.v, the tables of the
    schedule being closed. The example is computed: the premises that are
@@ -92,40 +93,20 @@ Import ListNotations.
    alias of a module would copy its whole signature into this file. *)
 Module CCP.
   Import FlambdaReaperCallingConventionsProofs.
-  Abbreviation code_id_read_with_usage_iff :=
-    code_id_read_with_usage_iff (only parsing).
-  Abbreviation witness_any_usage_closed :=
-    witness_any_usage_closed (only parsing).
-  Abbreviation witness_other_source_closed :=
-    witness_other_source_closed (only parsing).
-  Abbreviation witness_any_source_usage_closed :=
-    witness_any_source_usage_closed (only parsing).
   Abbreviation rebuild_cc_refines_observably_local :=
     rebuild_cc_refines_observably_local (only parsing).
 End CCP.
-Module W2P.
-  Import FlambdaReaperUnboxingRefinesWithin2Proofs.
-  Abbreviation pull_tables_pulls := pull_tables_pulls (only parsing).
-  Abbreviation pl_usages := pl_usages (only parsing).
-  Abbreviation pl_any_usage := pl_any_usage (only parsing).
-  Abbreviation pl_sources := pl_sources (only parsing).
-  Abbreviation pl_any_source := pl_any_source (only parsing).
-End W2P.
-Module W3P.
-  Import FlambdaReaperUnboxingRefinesWithin3Proofs.
-  Abbreviation facts_poison_graph := facts_poison_graph (only parsing).
-End W3P.
 Module W13P.
   Import FlambdaReaperUnboxingRefinesWithin13Proofs.
   Abbreviation chain := chain (only parsing).
   Abbreviation ch_refl := ch_refl (only parsing).
   Abbreviation ch_step := ch_step (only parsing).
   Abbreviation chain_snoc := chain_snoc (only parsing).
+  Abbreviation chain_any_source := chain_any_source (only parsing).
+  Abbreviation chain_sources := chain_sources (only parsing).
 End W13P.
 Module W14P.
   Import FlambdaReaperUnboxingRefinesWithin14Proofs.
-  Abbreviation moved_argument := moved_argument (only parsing).
-  Abbreviation moved_parameter := moved_parameter (only parsing).
   Abbreviation positions_closed := positions_closed (only parsing).
   Abbreviation positions_used_reach_covered :=
     positions_used_reach_covered (only parsing).
@@ -144,12 +125,8 @@ Module W14P.
 End W14P.
 Module W15P.
   Import FlambdaReaperUnboxingRefinesWithin15Proofs.
-  Abbreviation chain_trans := chain_trans (only parsing).
-  Abbreviation moved_reached := moved_reached (only parsing).
-  Abbreviation reached_positions_ext := reached_positions_ext (only parsing).
-  Abbreviation in_witness_argument := in_witness_argument (only parsing).
-  Abbreviation in_witness_parameter := in_witness_parameter (only parsing).
-  Abbreviation read_any_source_false := read_any_source_false (only parsing).
+  Abbreviation reach_same_g := reach_same_g (only parsing).
+  Abbreviation reached_positions_ok_g := reached_positions_ok_g (only parsing).
   Abbreviation changed_witnesses_may_change :=
     changed_witnesses_may_change (only parsing).
   Abbreviation traverse_arguments_called :=
@@ -226,59 +203,17 @@ Proof. intros H. exact (sched_chains (Atom_sources x s) H). Qed.
 
 Lemma sched_chain_any_source (p q : node) :
   W13P.chain T p q -> s_any_source S q = true -> s_any_source S p = true.
-Proof.
-  pose proof sched_closed as Hc.
-  induction 1 as [x | x y z Hxy Hch IH]; intros H; [ exact H | ].
-  exact (any_source_alias _ _ _ Hc y x Hxy (IH H)).
-Qed.
+Proof. exact (W13P.chain_any_source F T sched_closed p q). Qed.
 
 Lemma sched_chain_sources (p q s : node) :
   W13P.chain T p q -> s_sources S q s = true -> s_any_source S p = false ->
   s_sources S p s = true.
-Proof.
-  pose proof sched_closed as Hc.
-  induction 1 as [x | x y z Hxy Hch IH]; intros H Hp; [ exact H | ].
-  assert (Hy : s_any_source S y = false).
-  { destruct (s_any_source S y) eqn:E; [ | reflexivity ].
-    rewrite (any_source_alias _ _ _ Hc y x Hxy E) in Hp. discriminate. }
-  exact (sources_alias _ _ _ Hc y x s (IH H Hy) Hy Hxy Hp).
-Qed.
-
-Lemma sched_chain_has_usage (p q : node) :
-  W13P.chain T p q -> s_has_usage S p = true -> s_has_usage S q = true.
-Proof.
-  pose proof sched_closed as Hc.
-  induction 1 as [x | x y z Hxy Hch IH]; intros H; [ exact H | ].
-  exact (IH (has_usage_alias _ _ _ Hc x y H Hxy)).
-Qed.
-
-Lemma sched_chain_any_usage (p q : node) :
-  W13P.chain T p q -> s_any_usage S p = true -> s_any_usage S q = true.
-Proof.
-  pose proof sched_closed as Hc.
-  induction 1 as [x | x y z Hxy Hch IH]; intros H; [ exact H | ].
-  exact (IH (any_usage_alias _ _ _ Hc x y H Hxy)).
-Qed.
-
-Lemma sched_chain_usages (p q u : node) :
-  W13P.chain T p q -> s_usages S p u = true -> s_any_usage S q = false ->
-  s_usages S q u = true.
-Proof.
-  pose proof sched_closed as Hc.
-  induction 1 as [x | x y z Hxy Hch IH]; intros H Hq; [ exact H | ].
-  assert (Hy : s_any_usage S y = false).
-  { destruct (s_any_usage S y) eqn:E; [ | reflexivity ].
-    rewrite (sched_chain_any_usage _ _ Hch E) in Hq. discriminate. }
-  assert (Hx : s_any_usage S x = false).
-  { destruct (s_any_usage S x) eqn:E; [ | reflexivity ].
-    rewrite (any_usage_alias _ _ _ Hc x y E Hxy) in Hy. discriminate. }
-  exact (IH (usages_alias _ _ _ Hc x y u H Hx Hxy Hy) Hq).
-Qed.
+Proof. exact (W13P.chain_sources F T sched_closed p q s). Qed.
 
 (* [reach_same] of FlambdaReaperUnboxingRefinesWithin15Proofs.v. A source
    of [x] with a use may come with any source of [x] (a stale tuple); the
    rules of [cannot_change_witness_calling_convention] then reach the
-   witness. *)
+   witness ([reach_same_g]). *)
 Lemma sched_reach_same (x y k : node) :
   code_id_read_with_usage F T x = true ->
   (∃ f i, In (f, i, x) (f_argument F)) ->
@@ -289,75 +224,8 @@ Lemma sched_reach_same (x y k : node) :
   witness_may_change F T k = true ->
   s_sources S y k = s_sources S x k.
 Proof.
-  intros Hcall [f [i Harg]] [j [t Hpar]] Hys Hm Hk.
-  pose proof sched_closed as Hc.
-  apply CCP.code_id_read_with_usage_iff in Hcall as [v [Hv Hvu]].
-  assert (Hxu : s_has_usage S x = true)
-    by exact (has_usage_accessor _ _ _ Hc v _ x Hvu Hv).
-  assert (Hw : s_has_usage S k = true ->
-               cannot_change_witness_calling_convention F T k = false).
-  { intros Hku. unfold witness_may_change in Hk. rewrite Hku in Hk.
-    cbn [andb] in Hk. apply negb_true_iff in Hk. exact Hk. }
-  assert (Hnau : s_has_usage S k = true -> s_any_usage S k = false).
-  { intros Hku. destruct (s_any_usage S k) eqn:E; [ | reflexivity ].
-    pose proof (Hw Hku) as Hw'.
-    rewrite (CCP.witness_any_usage_closed F T k E) in Hw'. discriminate. }
-  destruct (s_sources S y k) eqn:Ey, (s_sources S x k) eqn:Ex;
-    try reflexivity; exfalso.
-  - (* [k] is a source of [y], so of [x]. *)
-    pose proof (sched_sources_chain y k Ey) as Hyk.
-    destruct Hm as [[Hu Hnu] | [Hs Hns]].
-    + pose proof (sched_usages_chain y x Hu) as Hxy.
-      destruct (s_any_source S x) eqn:Ea.
-      * pose proof (W15P.chain_trans T _ _ _ Hxy Hyk) as Hxk.
-        pose proof (sched_chain_has_usage _ _ Hxk Hxu) as Hku.
-        pose proof (Hw Hku) as Hw'.
-        rewrite (CCP.witness_any_source_usage_closed F T k x v
-                   (sched_chain_usages _ _ _ Hyk Hu (Hnau Hku)) Ea Hv Hvu)
-          in Hw'.
-        discriminate.
-      * rewrite (sched_chain_sources x y k Hxy Ey Ea) in Ex.
-        discriminate.
-    + rewrite (sched_chain_sources x y k (sched_sources_chain x y Hs) Ey Hns)
-        in Ex.
-      discriminate.
-  - (* [k] is a source of [x], so of [y]. *)
-    pose proof (sched_sources_chain x k Ex) as Hxk.
-    pose proof (sched_chain_has_usage _ _ Hxk Hxu) as Hku.
-    pose proof (Hnau Hku) as Hkn.
-    pose proof (Hw Hku) as Hw'.
-    assert (Hxn : s_any_usage S x = false).
-    { destruct (s_any_usage S x) eqn:E; [ | reflexivity ].
-      rewrite (sched_chain_any_usage _ _ Hxk E) in Hkn. discriminate. }
-    assert (Hkx : s_usages S k x = true).
-    { apply (sched_chain_usages x k x Hxk); [ | exact Hkn ].
-      exact (usages_argument _ _ _ Hc f i x Harg Hxn). }
-    (* The tuple [sources x k] is not stale: [x] has no any source. *)
-    assert (Hxa : s_any_source S x = false).
-    { destruct (s_any_source S x) eqn:Ea; [ | reflexivity ].
-      rewrite (CCP.witness_any_source_usage_closed F T k x v Hkx Ea Hv Hvu)
-        in Hw'.
-      discriminate. }
-    assert (Hone : ∀ s, s_sources S x s = true -> s_has_source S s = true ->
-                   s = k).
-    { intros s Hxs Hss. destruct (node_eq_dec s k) as [-> | Hne];
-        [ reflexivity | ].
-      rewrite (CCP.witness_other_source_closed F T k x s v Hkx Hxs Hss Hne
-                 Hv Hvu) in Hw'.
-      discriminate. }
-    assert (Hxy : W13P.chain T x y).
-    { destruct Hm as [[Hu _] | [Hs _]];
-        [ exact (sched_usages_chain y x Hu)
-        | exact (sched_sources_chain x y Hs) ]. }
-    assert (Hya : s_any_source S y = false).
-    { destruct (s_any_source S y) eqn:E; [ | reflexivity ].
-      rewrite (sched_chain_any_source x y Hxy E) in Hxa.
-      discriminate. }
-    assert (Hyy : s_sources S y y = true)
-      by exact (sources_parameter _ _ _ Hc t j y Hpar Hya).
-    assert (Hxy' : s_sources S x y = true)
-      by exact (sched_chain_sources x y y Hxy Hyy Hxa).
-    pose proof (Hone y Hxy' Hys) as Hyk. subst y. congruence.
+  exact (W15P.reach_same_g F T sched_closed sched_usages_chain
+           sched_sources_chain x y k).
 Qed.
 
 End Reach.
@@ -368,70 +236,9 @@ End Reach.
 
 Theorem sched_reached_positions_ok : sched_reached_positions_ok_statement.
 Proof.
-  intros is_local r K F1 F T HS Hargs Hpars HK Hw.
-  unfold analysis_within_pos. rewrite Hw. cbn [andb].
-  pose proof Hw as Hfp. unfold analysis_within_read in Hfp.
-  apply andb_true_iff in Hfp as [_ Hfp].
-  destruct (W3P.facts_poison_graph is_local r _ F T Hfp)
-    as [_ [_ [_ [_ [Hga [Hgp _]]]]]].
-  set (pm := reached_position_map r T K F1) in *.
-  pose proof (W2P.pull_tables_pulls r
-                (read_tables is_local F T
-                   (rename_facts r (move_positions pm F1)))) as Hpl.
-  unfold moved_positions_ok. apply forallb_forall.
-  intros [[f i] w] Harg. apply forallb_forall.
-  intros [[b i'] t] Hpar. cbv beta iota.
-  apply orb_true_iff.
-  match goal with
-  | |- negb ?c = true ∨ _ => destruct c eqn:Em; [ right | left; reflexivity ]
-  end.
-  apply andb_true_iff in Em as [Hi Hmatch]. apply Nat.eqb_eq in Hi.
-  subst i'.
-  rewrite (W2P.pl_usages _ _ _ Hpl), (W2P.pl_any_usage _ _ _ Hpl),
-    (W2P.pl_sources _ _ _ Hpl) in Hmatch.
-  assert (Hm : (s_usages (solution_of_tables T) (renamed r b) (renamed r w)
-                = true
-                ∧ s_any_usage (solution_of_tables T) (renamed r b) = false)
-               ∨ (s_sources (solution_of_tables T) (renamed r w)
-                    (renamed r b) = true
-                  ∧ s_any_source (solution_of_tables T) (renamed r w)
-                    = false)).
-  { apply orb_true_iff in Hmatch as [Hu | Hs].
-    - apply andb_true_iff in Hu as [Hu Hnu]. apply negb_true_iff in Hnu.
-      left. split; [ exact Hu | exact Hnu ].
-    - apply andb_true_iff in Hs as [Hs Hns]. apply negb_true_iff in Hns.
-      rewrite (W2P.pl_any_source _ _ _ Hpl) in Hns.
-      right. split; [ exact Hs | ].
-      exact (W15P.read_any_source_false is_local F T _ _ Hns). }
-  pose proof (Hga _ _ _ (W14P.moved_argument pm F1 f w i Harg)) as Ha.
-  pose proof (Hgp _ _ _ (W14P.moved_parameter pm F1 b t i Hpar)) as Hp.
-  cbn [FlambdaReaperUnboxingRefinesWithin3Proofs.poison_graph g_argument
-       g_parameter graph_of_facts] in Ha, Hp.
-  assert (Hax : ∃ f' i', In (f', i', renamed r w) (f_argument F)).
-  { destruct Ha as [Ha | Ha]; [ eexists; eexists; exact Ha | ].
-    unfold poison_argument_ok in Ha.
-    apply andb_true_iff in Ha as [Ha _]. apply andb_true_iff in Ha as [Ha _].
-    apply andb_true_iff in Ha as [_ Ha]. apply existsb_exists in Ha.
-    destruct Ha as [[[f' i'] w'] [Hin Ht]].
-    apply andb_true_iff in Ht as [_ Ht]. apply node_eqb_eq in Ht. subst w'.
-    exists f', i'. exact Hin. }
-  assert (Hcall : code_id_read_with_usage F T (renamed r w) = true).
-  { destruct Hax as [f' [i' Hin]]. unfold argument_witnesses_called in Hargs.
-    rewrite forallb_forall in Hargs. exact (Hargs _ Hin). }
-  assert (Hys : s_has_source (solution_of_tables T) (renamed r b) = true).
-  { unfold parameter_witnesses_sourced in Hpars.
-    rewrite forallb_forall in Hpars. exact (Hpars _ Hp). }
-  unfold pm.
-  rewrite (W15P.moved_reached r T K F1 b i
-             (W15P.in_witness_parameter F1 b t i Hpar)),
-    (W15P.moved_reached r T K F1 w i (W15P.in_witness_argument F1 f w i Harg)).
-  rewrite (W15P.reached_positions_ext T K (renamed r w) (renamed r b)).
-  - apply Nat.eqb_refl.
-  - intros p Hin. rewrite forallb_forall in HK.
-    apply (sched_reach_same F T HS (renamed r w) (renamed r b) (fst p) Hcall
-             Hax (ex_intro _ (moved pm b i) (ex_intro _ (renamed r t) Hp))
-             Hys Hm).
-    exact (HK p Hin).
+  intros is_local r K F1 F T HS.
+  exact (W15P.reached_positions_ok_g is_local r K F1 F T (sched_closed F T HS)
+           (sched_usages_chain F T HS) (sched_sources_chain F T HS)).
 Qed.
 
 Theorem sched_cc_positions_within : sched_cc_positions_within_statement.

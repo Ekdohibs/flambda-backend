@@ -172,8 +172,33 @@ Proof.
   rewrite map_id, firstn_length_firstn. apply forall2_arg_le_refl.
 Qed.
 
-Theorem ret_trailing_analysis_within :
-  ret_trailing_analysis_within_statement.
+(* [ret_trailing_analysis_within_statement] for tables that pass [tables_ok]. *)
+Lemma ret_trailing_analysis_within_g :
+  ∀ (flag : reaper_preserve_direct_calls) (u : unit_interface) (e : expr)
+    (T : tables) (cannot_change : list node) (preserve_direct_calls : bool),
+    plain_unit e = true ->
+    ret_code_ok (solution_of_tables T) (fun n => mem_node n cannot_change)
+      (unit_code_deps flag u e) (static_names code_ids_bound e) e
+    = true ->
+    unit_calls_ok
+      (ret_call_args_ok (traverse_unit flag u e) (solution_of_tables T)
+         (fun n => mem_node n cannot_change) (unit_code_deps flag u e)
+         (static_names code_ids_bound e) (bound_code_metadata e))
+      e
+    = true ->
+    ret_rebuild (traverse_unit flag u e) (solution_of_tables T)
+      preserve_direct_calls (should_preserve_of_flag flag)
+      (fun n => mem_node n cannot_change) (unit_code_deps flag u e) e
+    = true ->
+    tables_ok (traverse_unit flag u e) T ->
+    unit_poison_ok (fun _ => false) (traverse_unit flag u e) T = true ->
+    ∃ r : list (node * node),
+      renaming_ok r e = true
+      ∧ analysis_within (fun _ => false) r
+          (traverse_unit flag u
+             (first_rebuild flag u e T cannot_change preserve_direct_calls))
+          (traverse_unit flag u e) T
+        = true.
 Proof.
   intros flag u e T cannot_change pdc Hpu Htc Hco Hpr HL Hup.
   destruct (ret_unit_facts flag (fun _ => false) u e T cannot_change pdc
@@ -201,16 +226,66 @@ Proof.
              eq_refl
              (FlambdaReaperSolutionProofs.check_closed_sound _ _ T (proj1 HL))
              Hok).
-  - exact (sites_met_from T L1 L r HL Hok).
+  - exact (sites_met_from_g T L1 L r HL Hok).
 Qed.
 
-Theorem ret_trailing_ret_wk_refines_observably :
-  ret_trailing_ret_wk_refines_observably_statement.
+Theorem ret_trailing_analysis_within : ret_trailing_analysis_within_statement.
+Proof.
+  intros flag u e T cannot_change pdc Hpu Htc Hco Hpr HL Hup.
+  exact (ret_trailing_analysis_within_g flag u e T cannot_change pdc Hpu Htc Hco
+           Hpr (least_tables_ok _ _ HL) Hup).
+Qed.
+
+(* [ret_trailing_ret_wk_refines_observably_statement] for tables that pass
+   [tables_ok]. *)
+Lemma ret_trailing_ret_wk_refines_observably_g :
+  ∀ (flag : reaper_preserve_direct_calls) (u : unit_interface) (e : expr)
+    (T : tables) (cannot_change : list node) (dominated : list (node * node))
+    (to_unbox : list node) (preserve_direct_calls : bool)
+    (nr : code_id -> bool) (slots : slot_kinds),
+    in_flow_fragment e = true ->
+    any_kind_arguments e = true ->
+    results_kinded [] [] e = true ->
+    well_formed_unit u e = true ->
+    exits_one_value u e = true ->
+    check_field_used_exact (fun _ => false) (traverse_unit flag u e) T
+    = true ->
+    check_cc_closed (traverse_unit flag u e) T cannot_change = true ->
+    FlambdaReaperCallingConventionsSpec.check_apply_widgets
+      (traverse_unit flag u e) T
+    = true ->
+    in_heap_fragment
+      (first_rebuild flag u e T cannot_change preserve_direct_calls)
+    = true ->
+    plain_unit e = true ->
+    ret_code_ok (solution_of_tables T) (fun n => mem_node n cannot_change)
+      (unit_code_deps flag u e) (static_names code_ids_bound e) e
+    = true ->
+    unit_calls_ok
+      (ret_call_args_ok (traverse_unit flag u e) (solution_of_tables T)
+         (fun n => mem_node n cannot_change) (unit_code_deps flag u e)
+         (static_names code_ids_bound e) (bound_code_metadata e))
+      e
+    = true ->
+    ret_rebuild (traverse_unit flag u e) (solution_of_tables T)
+      preserve_direct_calls (should_preserve_of_flag flag)
+      (fun n => mem_node n cannot_change) (unit_code_deps flag u e) e
+    = true ->
+    tables_ok (traverse_unit flag u e) T ->
+    unit_poison_ok (fun _ => false) (traverse_unit flag u e) T = true ->
+    calls_unboxing_unit_flow3_ret_nr nr u (traverse_unit flag u e) T
+      cannot_change (unit_code_deps flag u e) dominated to_unbox e
+    = true ->
+    check_unboxed_reads (traverse_unit flag u e) T dominated to_unbox = true ->
+    well_kinded_unit slots (unit_return u) (unit_exn u) e = true ->
+    program_refines_observably e
+      (rebuild_unit_unbox_fixed (traverse_unit flag u e) T cannot_change
+         (unit_code_deps flag u e) dominated to_unbox preserve_direct_calls e).
 Proof.
   intros flag u e T cannot_change dominated to_unbox pdc nr slots Hfrag Hany
     Hrk Hwf Hone Hexact Hccc Hwid Hfrag1 Hpu Htc Hco Hpr HL Hup Hcalls Hcheck
     Hwk.
-  destruct (ret_trailing_analysis_within flag u e T cannot_change pdc Hpu Htc
+  destruct (ret_trailing_analysis_within_g flag u e T cannot_change pdc Hpu Htc
               Hco Hpr HL Hup)
     as (r & Hok & Haw).
   pose proof (FlambdaReaperFlowProofs.old_premise_local_reads_used flag
@@ -232,6 +307,17 @@ Proof.
               no_local_slots_only Hfrag Hany Hrk Hwf Hone (proj1 HL) Hlrs
               Hexact Hccc Hwid)
            Hwk).
+Qed.
+
+Theorem ret_trailing_ret_wk_refines_observably :
+  ret_trailing_ret_wk_refines_observably_statement.
+Proof.
+  intros flag u e T cannot_change dominated to_unbox pdc nr slots Hfrag Hany Hrk
+    Hwf Hone Hexact Hccc Hwid Hfrag1 Hpu Htc Hco Hpr HL Hup Hcalls Hcheck Hwk.
+  exact (ret_trailing_ret_wk_refines_observably_g flag u e T cannot_change
+           dominated to_unbox pdc nr slots Hfrag Hany Hrk Hwf Hone Hexact Hccc
+           Hwid Hfrag1 Hpu Htc Hco Hpr (least_tables_ok _ _ HL) Hup Hcalls
+           Hcheck Hwk).
 Qed.
 
 Theorem ret_result_example : ret_result_example_statement.

@@ -354,25 +354,28 @@ Definition reads_rest (is_local : field -> bool) (F : facts) (T : tables)
 (* The proof of [plain_unit_poison_reads_sim] of
    FlambdaReaperUnboxingRefinesWithin6PoisonProofs.v, which reads the any
    usage of the constants only for the first part of
-   [unit_poison_reads_ok]. *)
-Theorem plain_unit_reads_rest (flag : reaper_preserve_direct_calls)
+   [unit_poison_reads_ok]. It reads of the tables only that they are
+   closed and pass [check_field_used_exact], as least tables and those of
+   the compiler's schedule do. *)
+Lemma plain_unit_reads_rest_g (flag : reaper_preserve_direct_calls)
     (u : unit_interface) (e : expr) (T : tables) (pdc : bool) :
   plain_unit e = true ->
   plain_rebuild (traverse_unit flag u e) (solution_of_tables T) pdc
     (should_preserve_of_flag flag) e
   = true ->
-  FlambdaReaperLeastSpec.least_solution (fun _ => false)
-    (traverse_unit flag u e) T ->
+  check_closed (fun _ => false) (traverse_unit flag u e) T = true ->
+  check_field_used_exact (fun _ => false) (traverse_unit flag u e) T
+  = true ->
   reads_rest (fun _ => false) (traverse_unit flag u e) T = true.
 Proof.
-  intros Hpu Hpr HL.
+  intros Hpu Hpr Hcl Hex.
   set (F := traverse_unit flag u e) in *.
   set (S := solution_of_tables T) in *.
   set (syms := static_names symbols_of_binding e).
   set (A := unit_end syms (traverse (unit_env flag u e) e start_acc)).
   assert (HF : F = facts_of_list (acc_facts A))
     by exact (traverse_unit_eq flag u e).
-  pose proof (FlambdaReaperSolutionProofs.check_closed_sound _ F T (proj1 HL))
+  pose proof (FlambdaReaperSolutionProofs.check_closed_sound _ F T Hcl)
     as HS0.
   rewrite HF in HS0.
   set (Lfin := acc_facts A) in *.
@@ -450,9 +453,9 @@ Proof.
                e Hplain [] env start_acc Hpr I3).
       apply W6PP.ag_start. }
   destruct Hgood as [[Hg _] Hconsts].
-  rewrite HF in HL |- *.
+  rewrite HF in Hex |- *.
   pose proof (FlambdaReaperSolutionProofs.check_field_used_exact_sound _ _ T
-                (FlambdaReaperLeastProofs.least_field_used_exact _ _ T HL))
+                Hex)
     as HE.
   unfold S in *. clear S.
   unfold reads_rest. cbv zeta. repeat (apply andb_true_iff; split).
@@ -495,6 +498,22 @@ Proof.
                exact (W6PP.nodes_constructor _ b _ f0 Hin0) | exact Hub ].
   - apply forallb_forall. intros [[t rel] b] _. rewrite andb_false_r.
     reflexivity.
+Qed.
+
+(* For least tables. *)
+Theorem plain_unit_reads_rest (flag : reaper_preserve_direct_calls)
+    (u : unit_interface) (e : expr) (T : tables) (pdc : bool) :
+  plain_unit e = true ->
+  plain_rebuild (traverse_unit flag u e) (solution_of_tables T) pdc
+    (should_preserve_of_flag flag) e
+  = true ->
+  FlambdaReaperLeastSpec.least_solution (fun _ => false)
+    (traverse_unit flag u e) T ->
+  reads_rest (fun _ => false) (traverse_unit flag u e) T = true.
+Proof.
+  intros Hpu Hpr HL.
+  exact (plain_unit_reads_rest_g flag u e T pdc Hpu Hpr (proj1 HL)
+           (FlambdaReaperLeastProofs.least_field_used_exact _ _ T HL)).
 Qed.
 
 (* The check gives [reached_usages_ok]. *)

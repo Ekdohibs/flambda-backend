@@ -291,9 +291,25 @@ Qed.
 
 End Used.
 
-Theorem plain_callees_used : plain_callees_used_statement.
+(* [plain_callees_used_statement] for tables that are closed and give
+   any usage to each code id with a use. *)
+Lemma plain_callees_used_g (flag : reaper_preserve_direct_calls)
+    (u : unit_interface) (e : expr) (T : tables) (cannot_change : list node)
+    (pdc : bool) :
+  plain_unit e = true ->
+  (∀ id : code_id,
+     among id (static_names code_ids_bound e) = true ->
+     mem_node (Node_code_id id) cannot_change = true) ->
+  plain_rebuild (traverse_unit flag u e) (solution_of_tables T) pdc
+    (should_preserve_of_flag flag) e
+  = true ->
+  check_closed (fun _ => false) (traverse_unit flag u e) T = true ->
+  FlambdaReaperWrapperSpec.check_used_code_ids T = true ->
+  callees_used T
+    (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc))
+  = true.
 Proof.
-  intros flag u e T cannot_change pdc Hpu Hcc Hpr HL.
+  intros Hpu Hcc Hpr Hcl Hcu.
   assert (E1 : first_rebuild flag u e T cannot_change pdc
                = rebuild_unit (traverse_unit flag u e) (solution_of_tables T)
                    pdc e).
@@ -303,14 +319,12 @@ Proof.
   destruct (plain_unit_facts flag (fun _ => false) u e T cannot_change pdc
               True (fun _ => true)
               (fun en ap _ => rebuild_arguments_le _ _ en ap)
-              (unit_calls_ok_true e) Hpu Hcc Hpr (proj1 HL))
+              (unit_calls_ok_true e) Hpu Hcc Hpr Hcl)
     as (r & L1 & L & HF & HF1 & Hk & Hok).
-  pose proof (FlambdaReaperSolutionProofs.check_closed_sound _ _ T
-                (proj1 HL)) as HS.
+  pose proof (FlambdaReaperSolutionProofs.check_closed_sound _ _ T Hcl)
+    as HS.
   pose proof (facts_within_eq (fun _ => false) T _ L1 L r True HF HS Hok)
     as Hw.
-  pose proof (FlambdaReaperWrapperShapeProofs.traverse_used_code_ids flag
-                (fun _ => false) u e T W5P.no_local_slots HL) as Hcu.
   rewrite <- HF1 in Hw.
   unfold callees_used. apply forallb_forall. intros [[c t] f] Hin.
   pose proof Hin as Hin'. rewrite E1 in Hin'.
@@ -322,6 +336,15 @@ Proof.
                 c aw w called Hm H1 H2 H3 H4) as Hu.
   cbv beta iota.
   destruct c; try (exfalso; exact (Hm _ eq_refl)); exact Hu.
+Qed.
+
+Theorem plain_callees_used : plain_callees_used_statement.
+Proof.
+  intros flag u e T cannot_change pdc Hpu Hcc Hpr HL.
+  exact (plain_callees_used_g flag u e T cannot_change pdc Hpu Hcc Hpr
+           (proj1 HL)
+           (FlambdaReaperWrapperShapeProofs.traverse_used_code_ids flag
+              (fun _ => false) u e T W5P.no_local_slots HL)).
 Qed.
 
 (* ======================================================================== *)
