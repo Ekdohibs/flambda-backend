@@ -51,7 +51,7 @@ From OxCamlStdlib Require Import OxCamlLogic OxCamlList.
 From OxCamlFlambda2 Require Import FlambdaKindModel FlambdaModel
   FlambdaMapSpec FlambdaMapProofs FlambdaValueSpec FlambdaSemanticsSpec
   FlambdaSemanticsProofs
-  FlambdaWellFormedSpec FlambdaBindersSpec
+  FlambdaWellFormedSpec FlambdaBindersSpec FlambdaRenameApartSpec
   FlambdaReaperGraphSpec FlambdaReaperTraversal FlambdaReaperSolution
   FlambdaReaperFlowSpec FlambdaReaperRebuild FlambdaReaperRebuildSpec
   FlambdaReaperCallingConventions FlambdaReaperUnboxing
@@ -129,15 +129,62 @@ Proof.
   unfold well_formed_unit. rewrite !andb_true_iff. tauto.
 Qed.
 
+(* The flow of the first rebuilt unit, read off its own analysis, holds
+   at each call of its run on its own, as in
+   FlambdaReaperUnboxingRefinesReach3Proofs.v. *)
+Lemma first_flow2_ok (flag : reaper_preserve_direct_calls)
+    (is_local : field -> bool) (u : unit_interface) (e1 : expr)
+    (T1 : tables) :
+  is_local_slots_only is_local ->
+  in_heap_fragment e1 = true ->
+  closed is_local (graph_of_facts (traverse_unit flag u e1))
+    (solution_of_tables T1) ->
+  local_reads_used is_local (graph_of_facts (traverse_unit flag u e1))
+    (solution_of_tables T1) ->
+  ∀ (n : nat) (s : state),
+    run n (alone e1) = Step s ->
+    FlambdaReaperUnboxingRefinesCallsSimProofs.flow_ok
+      (fun b f id => flow_reach2 (traverse_unit flag u e1) T1 b f id = true)
+      s.
+Proof.
+  intros Hslots Hfrag1 Hc1 Hlr1 n s Hrun ap f v id slots0 _ _ Hf.
+  set (F1 := traverse_unit flag u e1) in *.
+  destruct (run_flows_called2 flag is_local u e1 T1 n Hslots Hfrag1 Hc1
+              Hlr1)
+    as (located & cds & Hcds & Hnd & Hflows).
+  fold F1 in Hcds, Hflows. unfold alone in Hrun. rewrite Hrun in Hflows.
+  destruct Hflows as ((Hvars & _ & Hst & _) & Hchains & Hpa).
+  assert (Hclosure :
+    ∀ (v0 : value) (id0 : code_id) (slots1 : list (value_slot * value)),
+      lookup f (state_vars s) = Some v0 ->
+      closure_of (state_statics s) v0 = Some (id0, slots1) ->
+      flow_reach F1 T1 f id0 = true)
+    by (intros v0 id0 slots1 Hf0 Hclo0;
+        exact (closure_reach F1 T1 cds (unit_kept e1) located
+                 (state_vars s) (state_statics s) f v0 id0 slots1 Hcds
+                 Hvars Hst Hf0 Hclo0)).
+  split; intros Hclo; cbn [flow_reach2].
+  - exact (Hclosure v id slots0 Hf Hclo).
+  - destruct v as [c | code vs0 | slot decls vs | sym | tag fields
+                   | elements | contents | l | cl applied aa];
+      try (unfold flow_reach_u; rewrite (Hclosure _ id slots0 Hf Hclo);
+           reflexivity).
+    exact (partial_reach is_local F1 T1 cds (unit_kept e1) located
+             (state_statics s) f cl applied aa id slots0 Hc1 Hcds Hnd Hst
+             Hchains (Hpa f _ Hf) (Hvars f _ Hf) Hclo).
+Qed.
+
 (* The statement up to observation, from the fragment of
-   FlambdaReaperUnboxingRefinesNeverSpec.v with the flow of the first
-   rebuilt unit, with the tables of the first rebuilt unit closed and
-   reading only fields with a use, as rules. *)
-Lemma ret_tables_core_wk (flag : reaper_preserve_direct_calls)
+   FlambdaReaperUnboxingRefinesNeverSpec.v with a flow [rch] that holds at
+   each call of the run of the first rebuilt unit on its own, with the
+   tables of the first rebuilt unit closed and reading only fields with a
+   use, as rules. *)
+Lemma ret_tables_core_wk_g (flag : reaper_preserve_direct_calls)
     (is_local : field -> bool) (u : unit_interface) (e : expr)
     (T T1 : tables) (cannot_change : list node)
     (dominated : list (node * node)) (to_unbox : list node) (pdc : bool)
-    (nr : code_id -> bool) (slots : slot_kinds) :
+    (nr : code_id -> bool) (slots : slot_kinds)
+    (rch : bool -> variable -> code_id -> bool) :
   is_local_slots_only is_local ->
   in_flow_fragment e = true ->
   check_closed is_local (traverse_unit flag u e) T = true ->
@@ -155,10 +202,7 @@ Lemma ret_tables_core_wk (flag : reaper_preserve_direct_calls)
     (static_names code_ids_bound e) (bound_code_metadata e)
     (fst (unit_unboxed_fields (traverse_unit flag u e) T dominated to_unbox
             e))
-    nr
-    (flow_reach2
-       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc))
-       T1)
+    nr rch
     (over_reach
        (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc))
        T1)
@@ -167,6 +211,10 @@ Lemma ret_tables_core_wk (flag : reaper_preserve_direct_calls)
        T1)
     [] [(unit_return u, (exn_pdescs, true))] e
   = true ->
+  (∀ (n : nat) (s : state),
+     run n (alone (first_rebuild flag u e T cannot_change pdc)) = Step s ->
+     FlambdaReaperUnboxingRefinesCallsSimProofs.flow_ok
+       (fun b f id => rch b f id = true) s) ->
   check_unboxed_uses (traverse_unit flag u e) T
     (fst (unit_unboxed_fields (traverse_unit flag u e) T dominated to_unbox
             e))
@@ -180,8 +228,8 @@ Lemma ret_tables_core_wk (flag : reaper_preserve_direct_calls)
     (rebuild_unit_unbox_fixed (traverse_unit flag u e) T cannot_change
        (unit_code_deps flag u e) dominated to_unbox pdc e).
 Proof.
-  intros Hslots Hfrag Hclosed Hfrag1 Hc1 Hlr1 Hn Huses Hret Hcheck Hcode Hobs
-    Hwk.
+  intros Hslots Hfrag Hclosed Hfrag1 Hc1 Hlr1 Hn Hfl0 Huses Hret Hcheck Hcode
+    Hobs Hwk.
   pose proof (W17C.first_rebuild_kclosed flag u e T cannot_change pdc Hcode)
     as Hcode1.
   pose proof (W17C.second_rebuild_kclosed (traverse_unit flag u e) T
@@ -206,38 +254,9 @@ Proof.
     - left. reflexivity. }
   rewrite (proj1 (rebuild_u_ext _ _ _ _ _ _ _ _ _ _ _ r) e _ _ Hext Hret)
     in Huc.
-  set (RCH := fun b f id => flow_reach2 F1 T1 b f id = true) in *.
+  set (RCH := fun b f id => rch b f id = true) in *.
   set (OV := fun id => over_reach F1 T1 id = true) in *.
   set (REM := fun id => rem_reach F1 T1 id = true) in *.
-  (* The run of the first rebuilt unit on its own, as in
-     FlambdaReaperUnboxingRefinesReach3Proofs.v. *)
-  assert (Hfl0 : ∀ (n : nat) (s : state),
-            run n (alone e1) = Step s ->
-            FlambdaReaperUnboxingRefinesCallsSimProofs.flow_ok RCH s).
-  { intros n s Hrun ap f v id slots0 _ _ Hf.
-    destruct (run_flows_called2 flag is_local u e1 T1 n Hslots Hfrag1 Hc1
-                Hlr1)
-      as (located & cds & Hcds & Hnd & Hflows).
-    fold F1 in Hcds, Hflows. unfold alone in Hrun. rewrite Hrun in Hflows.
-    destruct Hflows as ((Hvars & _ & Hst & _) & Hchains & Hpa).
-    assert (Hclosure :
-      ∀ (v0 : value) (id0 : code_id) (slots1 : list (value_slot * value)),
-        lookup f (state_vars s) = Some v0 ->
-        closure_of (state_statics s) v0 = Some (id0, slots1) ->
-        flow_reach F1 T1 f id0 = true)
-      by (intros v0 id0 slots1 Hf0 Hclo0;
-          exact (closure_reach F1 T1 cds (unit_kept e1) located
-                   (state_vars s) (state_statics s) f v0 id0 slots1 Hcds
-                   Hvars Hst Hf0 Hclo0)).
-    split; intros Hclo; unfold RCH; cbn [flow_reach2].
-    + exact (Hclosure v id slots0 Hf Hclo).
-    + destruct v as [c | code vs0 | slot decls vs | sym | tag fields
-                     | elements | contents | l | cl applied aa];
-        try (unfold flow_reach_u; rewrite (Hclosure _ id slots0 Hf Hclo);
-             reflexivity).
-      exact (partial_reach is_local F1 T1 cds (unit_kept e1) located
-               (state_statics s) f cl applied aa id slots0 Hc1 Hcds Hnd Hst
-               Hchains (Hpa f _ Hf) (Hvars f _ Hf) Hclo). }
   assert (Hov0 : ∀ (n : nat) (s : state),
             run n (alone e1) = Step s -> step_over_ok OV s).
   { intros n s Hrun.
@@ -306,6 +325,212 @@ Proof.
       as (_ & v & Hv & Hk).
     exists v. split; [ exact Hv | exact Hk ].
 Qed.
+
+Lemma ret_tables_core_wk (flag : reaper_preserve_direct_calls)
+    (is_local : field -> bool) (u : unit_interface) (e : expr)
+    (T T1 : tables) (cannot_change : list node)
+    (dominated : list (node * node)) (to_unbox : list node) (pdc : bool)
+    (nr : code_id -> bool) (slots : slot_kinds) :
+  is_local_slots_only is_local ->
+  in_flow_fragment e = true ->
+  check_closed is_local (traverse_unit flag u e) T = true ->
+  in_heap_fragment (first_rebuild flag u e T cannot_change pdc) = true ->
+  closed is_local
+    (graph_of_facts
+       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc)))
+    (solution_of_tables T1) ->
+  local_reads_used is_local
+    (graph_of_facts
+       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc)))
+    (solution_of_tables T1) ->
+  calls_expr_n (traverse_unit flag u e) (solution_of_tables T)
+    (fun n => mem_node n cannot_change) (unit_code_deps flag u e)
+    (static_names code_ids_bound e) (bound_code_metadata e)
+    (fst (unit_unboxed_fields (traverse_unit flag u e) T dominated to_unbox
+            e))
+    nr
+    (flow_reach2
+       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc))
+       T1)
+    (over_reach
+       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc))
+       T1)
+    (rem_reach
+       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc))
+       T1)
+    [] [(unit_return u, (exn_pdescs, true))] e
+  = true ->
+  check_unboxed_uses (traverse_unit flag u e) T
+    (fst (unit_unboxed_fields (traverse_unit flag u e) T dominated to_unbox
+            e))
+  = true ->
+  returns_values_to (unit_return u) e = true ->
+  check_unboxed_reads (traverse_unit flag u e) T dominated to_unbox = true ->
+  code_closed e = true ->
+  program_refines_observably e (first_rebuild flag u e T cannot_change pdc) ->
+  well_kinded_unit slots (unit_return u) (unit_exn u) e = true ->
+  program_refines_observably e
+    (rebuild_unit_unbox_fixed (traverse_unit flag u e) T cannot_change
+       (unit_code_deps flag u e) dominated to_unbox pdc e).
+Proof.
+  intros Hslots Hfrag Hclosed Hfrag1 Hc1 Hlr1 Hn Huses Hret Hcheck Hcode Hobs
+    Hwk.
+  exact (ret_tables_core_wk_g flag is_local u e T T1 cannot_change dominated
+           to_unbox pdc nr slots _ Hslots Hfrag Hclosed Hfrag1 Hc1 Hlr1 Hn
+           (first_flow2_ok flag is_local u _ T1 Hslots Hfrag1 Hc1 Hlr1) Huses
+           Hret Hcheck Hcode Hobs Hwk).
+Qed.
+(* The statement up to observation from the walk of the class with a flow
+   [reach] of the unit that takes in, at the variables of the unit with a
+   use and at its code, a flow [rch] that holds at each call of the run of
+   the first rebuilt unit on its own. *)
+Lemma ret_tables_flow3_wk_g (flag : reaper_preserve_direct_calls)
+    (is_local : field -> bool) (u : unit_interface) (e : expr)
+    (T T1 : tables) (cannot_change : list node)
+    (dominated : list (node * node)) (to_unbox : list node) (pdc : bool)
+    (nr : code_id -> bool) (slots : slot_kinds)
+    (rch reach : bool -> variable -> code_id -> bool) :
+  is_local_slots_only is_local ->
+  in_flow_fragment e = true ->
+  check_closed is_local (traverse_unit flag u e) T = true ->
+  in_heap_fragment (first_rebuild flag u e T cannot_change pdc) = true ->
+  closed is_local
+    (graph_of_facts
+       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc)))
+    (solution_of_tables T1) ->
+  local_reads_used is_local
+    (graph_of_facts
+       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc)))
+    (solution_of_tables T1) ->
+  calls_expr_f3 (traverse_unit flag u e) (solution_of_tables T)
+    (fun n => mem_node n cannot_change) (unit_code_deps flag u e)
+    (static_names code_ids_bound e) (bound_code_metadata e)
+    (fst (unit_unboxed_fields (traverse_unit flag u e) T dominated to_unbox
+            e))
+    nr reach (over_reach (traverse_unit flag u e) T)
+    (rem_reach (traverse_unit flag u e) T) []
+    [(unit_return u, (exn_pdescs, true))] e
+  = true ->
+  check_unboxed_uses (traverse_unit flag u e) T
+    (fst (unit_unboxed_fields (traverse_unit flag u e) T dominated to_unbox
+            e))
+  = true ->
+  returns_values_to (unit_return u) e = true ->
+  (∀ (b : bool) (f : variable) (id : code_id),
+     f ∈ variables_of e ->
+     is_var_used (solution_of_tables T) f Value = true ->
+     id ∈ map fst (bound_code_metadata e) ->
+     rch b f id = true -> reach b f id = true) ->
+  (∀ id : code_id,
+     id ∈ map fst (bound_code_metadata e) ->
+     over_reach
+       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc)) T1
+       id
+     = true ->
+     over_reach (traverse_unit flag u e) T id = true) ->
+  (∀ id : code_id,
+     id ∈ map fst (bound_code_metadata e) ->
+     rem_reach
+       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc)) T1
+       id
+     = true ->
+     rem_reach (traverse_unit flag u e) T id = true) ->
+  (∀ (n : nat) (s : state),
+     run n (alone (first_rebuild flag u e T cannot_change pdc)) = Step s ->
+     FlambdaReaperUnboxingRefinesCallsSimProofs.flow_ok
+       (fun b f id => rch b f id = true) s) ->
+  check_unboxed_reads (traverse_unit flag u e) T dominated to_unbox = true ->
+  code_closed e = true ->
+  program_refines_observably e (first_rebuild flag u e T cannot_change pdc) ->
+  well_kinded_unit slots (unit_return u) (unit_exn u) e = true ->
+  program_refines_observably e
+    (rebuild_unit_unbox_fixed (traverse_unit flag u e) T cannot_change
+       (unit_code_deps flag u e) dominated to_unbox pdc e).
+Proof.
+  intros Hslots Hfrag Hclosed Hfrag1 Hc1 Hlr1 Hcalls Huses Hret Hr Ho Hm Hfl
+    Hcheck Hcode Hobs Hwk.
+  pose proof (proj1 (calls_mono_f3 _ _ _ _ _ _ _ nr _ _ _ _ _ _ _ Hr Ho Hm)
+                e _ _ (incl_refl _) Hcalls) as Hcalls1.
+  pose proof (proj1 (calls_in_never _ _ _ _ _ _ _ _ _ _ _) e _ _ Hcalls1)
+    as Hn.
+  exact (ret_tables_core_wk_g flag is_local u e T T1 cannot_change dominated
+           to_unbox pdc nr slots rch Hslots Hfrag Hclosed Hfrag1 Hc1 Hlr1 Hn
+           Hfl Huses Hret Hcheck Hcode Hobs Hwk).
+Qed.
+
+(* The same for the fragment of FlambdaReaperUnboxingRefinesNeverSpec.v. *)
+Lemma ret_tables_never_wk_g (flag : reaper_preserve_direct_calls)
+    (is_local : field -> bool) (u : unit_interface) (e : expr)
+    (T T1 : tables) (cannot_change : list node)
+    (dominated : list (node * node)) (to_unbox : list node) (pdc : bool)
+    (nr : code_id -> bool) (slots : slot_kinds)
+    (rch reach : bool -> variable -> code_id -> bool) :
+  is_local_slots_only is_local ->
+  in_flow_fragment e = true ->
+  check_closed is_local (traverse_unit flag u e) T = true ->
+  in_heap_fragment (first_rebuild flag u e T cannot_change pdc) = true ->
+  closed is_local
+    (graph_of_facts
+       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc)))
+    (solution_of_tables T1) ->
+  local_reads_used is_local
+    (graph_of_facts
+       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc)))
+    (solution_of_tables T1) ->
+  calls_expr_n (traverse_unit flag u e) (solution_of_tables T)
+    (fun n => mem_node n cannot_change) (unit_code_deps flag u e)
+    (static_names code_ids_bound e) (bound_code_metadata e)
+    (fst (unit_unboxed_fields (traverse_unit flag u e) T dominated to_unbox
+            e))
+    nr reach (over_reach (traverse_unit flag u e) T)
+    (rem_reach (traverse_unit flag u e) T) []
+    [(unit_return u, (exn_pdescs, true))] e
+  = true ->
+  check_unboxed_uses (traverse_unit flag u e) T
+    (fst (unit_unboxed_fields (traverse_unit flag u e) T dominated to_unbox
+            e))
+  = true ->
+  returns_values_to (unit_return u) e = true ->
+  (∀ (b : bool) (f : variable) (id : code_id),
+     f ∈ variables_of e ->
+     is_var_used (solution_of_tables T) f Value = true ->
+     id ∈ map fst (bound_code_metadata e) ->
+     rch b f id = true -> reach b f id = true) ->
+  (∀ id : code_id,
+     id ∈ map fst (bound_code_metadata e) ->
+     over_reach
+       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc)) T1
+       id
+     = true ->
+     over_reach (traverse_unit flag u e) T id = true) ->
+  (∀ id : code_id,
+     id ∈ map fst (bound_code_metadata e) ->
+     rem_reach
+       (traverse_unit flag u (first_rebuild flag u e T cannot_change pdc)) T1
+       id
+     = true ->
+     rem_reach (traverse_unit flag u e) T id = true) ->
+  (∀ (n : nat) (s : state),
+     run n (alone (first_rebuild flag u e T cannot_change pdc)) = Step s ->
+     FlambdaReaperUnboxingRefinesCallsSimProofs.flow_ok
+       (fun b f id => rch b f id = true) s) ->
+  check_unboxed_reads (traverse_unit flag u e) T dominated to_unbox = true ->
+  code_closed e = true ->
+  program_refines_observably e (first_rebuild flag u e T cannot_change pdc) ->
+  well_kinded_unit slots (unit_return u) (unit_exn u) e = true ->
+  program_refines_observably e
+    (rebuild_unit_unbox_fixed (traverse_unit flag u e) T cannot_change
+       (unit_code_deps flag u e) dominated to_unbox pdc e).
+Proof.
+  intros Hslots Hfrag Hclosed Hfrag1 Hc1 Hlr1 Hcalls Huses Hret Hr Ho Hm Hfl
+    Hcheck Hcode Hobs Hwk.
+  pose proof (proj1 (calls_mono_n _ _ _ _ _ _ _ nr _ _ _ _ _ _ _ Hr Ho Hm)
+                e _ _ (incl_refl _) Hcalls) as Hn.
+  exact (ret_tables_core_wk_g flag is_local u e T T1 cannot_change dominated
+           to_unbox pdc nr slots rch Hslots Hfrag Hclosed Hfrag1 Hc1 Hlr1 Hn
+           Hfl Huses Hret Hcheck Hcode Hobs Hwk).
+Qed.
+
 (* The statement up to observation, with the tables of the first rebuilt
    unit closed and reading only fields with a use, as rules. *)
 Lemma ret_tables_flow3_wk (flag : reaper_preserve_direct_calls)
@@ -345,13 +570,11 @@ Proof.
   apply andb_true_iff in Hcalls as [Hcalls Hret].
   apply andb_true_iff in Hcalls as [Hcalls Huses].
   destruct (covered_parts _ _ _ _ e Hcov) as (Hr & Ho & Hm).
-  pose proof (proj1 (calls_mono_f3 _ _ _ _ _ _ _ nr _ _ _ _ _ _ _ Hr Ho Hm)
-                e _ _ (incl_refl _) Hcalls) as Hcalls1.
-  pose proof (proj1 (calls_in_never _ _ _ _ _ _ _ _ _ _ _) e _ _ Hcalls1)
-    as Hn.
-  exact (ret_tables_core_wk flag is_local u e T T1 cannot_change dominated
-           to_unbox pdc nr slots Hslots Hfrag Hclosed Hfrag1 Hc1 Hlr1 Hn Huses
-           Hret Hcheck Hcode Hobs Hwk).
+  exact (ret_tables_flow3_wk_g flag is_local u e T T1 cannot_change dominated
+           to_unbox pdc nr slots _ _ Hslots Hfrag Hclosed Hfrag1 Hc1 Hlr1
+           Hcalls Huses Hret Hr Ho Hm
+           (first_flow2_ok flag is_local u _ T1 Hslots Hfrag1 Hc1 Hlr1)
+           Hcheck Hcode Hobs Hwk).
 Qed.
 
 (* The same for the fragment of FlambdaReaperUnboxingRefinesNeverSpec.v. *)
@@ -392,11 +615,11 @@ Proof.
   apply andb_true_iff in Hcalls as [Hcalls Hret].
   apply andb_true_iff in Hcalls as [Hcalls Huses].
   destruct (covered_parts _ _ _ _ e Hcov) as (Hr & Ho & Hm).
-  pose proof (proj1 (calls_mono_n _ _ _ _ _ _ _ nr _ _ _ _ _ _ _ Hr Ho Hm)
-                e _ _ (incl_refl _) Hcalls) as Hn.
-  exact (ret_tables_core_wk flag is_local u e T T1 cannot_change dominated
-           to_unbox pdc nr slots Hslots Hfrag Hclosed Hfrag1 Hc1 Hlr1 Hn Huses
-           Hret Hcheck Hcode Hobs Hwk).
+  exact (ret_tables_never_wk_g flag is_local u e T T1 cannot_change dominated
+           to_unbox pdc nr slots _ _ Hslots Hfrag Hclosed Hfrag1 Hc1 Hlr1
+           Hcalls Huses Hret Hr Ho Hm
+           (first_flow2_ok flag is_local u _ T1 Hslots Hfrag1 Hc1 Hlr1)
+           Hcheck Hcode Hobs Hwk).
 Qed.
 
 
